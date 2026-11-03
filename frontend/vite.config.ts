@@ -5,12 +5,9 @@ import react from "@vitejs/plugin-react";
 export default defineConfig({
   plugins: [react()],
   build: {
-    rollupOptions: {
-      output: {
-        manualChunks: (id) => (id.includes("node_modules") ? (/react-dom|scheduler/.test(id) ? "react" : "vendor") : undefined),
-      },
-    },
-    chunkSizeWarningLimit: 600,
+    // One vendor bundle (~550 kB, ~165 kB gzipped). Don't split react / react-dom into
+    // separate chunks: circular chunk imports leave React undefined at start-up.
+    chunkSizeWarningLimit: 700,
   },
   server: {
     port: 5173,
