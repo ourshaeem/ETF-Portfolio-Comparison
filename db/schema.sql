@@ -344,6 +344,106 @@ CREATE TABLE IF NOT EXISTS recommendation (
     PRIMARY KEY (run_id, profile_id)
 );
 
+-- Investor simulator: horizons x monthly cash flows ----------------------------
+-- Answers the professor's cash-flow & timing questions (short-term parking, monthly
+-- withdrawals / Sequence of Returns Risk, contributions). Same 2NF discipline:
+--   * horizon / cash-flow labels depend only on their own code -> cf_horizon, cf_mode
+--   * run-level settings (floor, interval)                     -> mc_cashflow_config
+--   * net cash in and the T-bill benchmark depend on (run, mode, horizon) but NOT on
+--     the allocation                                            -> mc_cashflow_horizon
+--   * per-allocation risk metrics                               -> mc_horizon_summary
+CREATE TABLE IF NOT EXISTS cf_horizon (
+    horizon_months  SMALLINT PRIMARY KEY,          -- 3, 6, 12, 36, 60
+    label           TEXT NOT NULL UNIQUE,          -- '3M', '6M', '1Y', '3Y', '5Y'
+    trading_days    INT  NOT NULL                  -- months x 21
+);
+
+CREATE TABLE IF NOT EXISTS cf_mode (
+    monthly_withdrawal  NUMERIC(10, 2) PRIMARY KEY, -- $/month out; negative = contribution
+    label               TEXT NOT NULL,              -- 'Untouched', 'Withdraw $500/mo', ...
+    description         TEXT
+);
+
+CREATE TABLE IF NOT EXISTS mc_cashflow_config (
+    run_id                  INT PRIMARY KEY REFERENCES model_run(run_id) ON DELETE CASCADE,
+    withdrawal_interval_days INT NOT NULL,          -- 21 = monthly
+    shortfall_floor         NUMERIC(14, 2) NOT NULL,-- "safety floor" for shortfall risk
+    fan_stride_days         INT NOT NULL,
+    allocator_step          NUMERIC(4, 3) NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS mc_cashflow_horizon (
+    run_id              INT NOT NULL REFERENCES model_run(run_id) ON DELETE CASCADE,
+    monthly_withdrawal  NUMERIC(10, 2) NOT NULL REFERENCES cf_mode(monthly_withdrawal),
+    horizon_months      SMALLINT NOT NULL REFERENCES cf_horizon(horizon_months),
+    net_cash_in         DOUBLE PRECISION NOT NULL,  -- $50k + contributions so far
+    planned_withdrawals DOUBLE PRECISION NOT NULL,  -- cash you meant to take out by then
+    tbill_wealth        DOUBLE PRECISION NOT NULL,  -- same plan, 100% T-bills (risk-free benchmark)
+    PRIMARY KEY (run_id, monthly_withdrawal, horizon_months)
+);
+
+CREATE TABLE IF NOT EXISTS mc_horizon_summary (
+    run_id              INT NOT NULL,
+    qqq_weight          NUMERIC(4, 3) NOT NULL,
+    monthly_withdrawal  NUMERIC(10, 2) NOT NULL,
+    horizon_months      SMALLINT NOT NULL,
+    value_mean          DOUBLE PRECISION,           -- balance left in the account
+    value_p05           DOUBLE PRECISION,
+    value_p25           DOUBLE PRECISION,
+    value_p50           DOUBLE PRECISION,
+    value_p75           DOUBLE PRECISION,
+    value_p95           DOUBLE PRECISION,
+    withdrawn_median    DOUBLE PRECISION,           -- cash actually received (less if depleted)
+    wealth_mean         DOUBLE PRECISION,           -- balance + cash withdrawn
+    wealth_p05          DOUBLE PRECISION,
+    wealth_p50          DOUBLE PRECISION,
+    wealth_p95          DOUBLE PRECISION,
+    prob_loss           DOUBLE PRECISION,           -- P(total wealth < net cash in)
+    prob_below_initial  DOUBLE PRECISION,           -- P(balance < $50k)
+    prob_below_floor    DOUBLE PRECISION,           -- P(balance ever < floor by this horizon)
+    prob_depleted       DOUBLE PRECISION,           -- P(balance = $0)
+    var95_pct           DOUBLE PRECISION,           -- 1-in-20 loss, % of $50k (negative = gain)
+    median_return_pct   DOUBLE PRECISION,
+    PRIMARY KEY (run_id, qqq_weight, monthly_withdrawal, horizon_months),
+    FOREIGN KEY (run_id, monthly_withdrawal, horizon_months)
+        REFERENCES mc_cashflow_horizon(run_id, monthly_withdrawal, horizon_months) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS mc_cashflow_fan (
+    run_id              INT NOT NULL REFERENCES model_run(run_id) ON DELETE CASCADE,
+    qqq_weight          NUMERIC(4, 3) NOT NULL,
+    monthly_withdrawal  NUMERIC(10, 2) NOT NULL REFERENCES cf_mode(monthly_withdrawal),
+    step                INT NOT NULL,               -- trading days from today
+    p05                 DOUBLE PRECISION NOT NULL,
+    p25                 DOUBLE PRECISION NOT NULL,
+    p50                 DOUBLE PRECISION NOT NULL,
+    p75                 DOUBLE PRECISION NOT NULL,
+    p95                 DOUBLE PRECISION NOT NULL,
+    mean                DOUBLE PRECISION NOT NULL,
+    PRIMARY KEY (run_id, qqq_weight, monthly_withdrawal, step)
+);
+
+CREATE TABLE IF NOT EXISTS mc_horizon_recommendation (
+    run_id                  INT      NOT NULL REFERENCES model_run(run_id) ON DELETE CASCADE,
+    profile_id              SMALLINT NOT NULL REFERENCES risk_profile(profile_id),
+    monthly_withdrawal      NUMERIC(10, 2) NOT NULL REFERENCES cf_mode(monthly_withdrawal),
+    horizon_months          SMALLINT NOT NULL REFERENCES cf_horizon(horizon_months),
+    recommended_qqq_weight  NUMERIC(4, 3) NOT NULL, -- QQQ share of the equity sleeve
+    equity_fraction         NUMERIC(4, 3) NOT NULL, -- rest in T-bills
+    rationale               TEXT NOT NULL,
+    value_p05               DOUBLE PRECISION,
+    value_p50               DOUBLE PRECISION,
+    value_p95               DOUBLE PRECISION,
+    wealth_mean             DOUBLE PRECISION,
+    wealth_p05              DOUBLE PRECISION,
+    wealth_p50              DOUBLE PRECISION,
+    var95_pct               DOUBLE PRECISION,
+    prob_loss               DOUBLE PRECISION,
+    prob_below_floor        DOUBLE PRECISION,
+    prob_depleted           DOUBLE PRECISION,
+    PRIMARY KEY (run_id, profile_id, monthly_withdrawal, horizon_months)
+);
+
 -- A/B test ------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS ab_experiment (
     run_id                  INT PRIMARY KEY REFERENCES model_run(run_id) ON DELETE CASCADE,
@@ -449,3 +549,21 @@ INSERT INTO risk_profile (name, max_var95_1y_pct, description) VALUES
     ('Moderate',     20, 'Can tolerate at most a 20% one-year loss in a bad (1-in-20) year'),
     ('Aggressive',   30, 'Can tolerate at most a 30% one-year loss in a bad (1-in-20) year')
 ON CONFLICT (name) DO NOTHING;
+
+-- Investor simulator: a second tolerance per profile, the chance of ANY loss at the
+-- goal date. Short horizons fail it first, which is what pushes a 3-month goal into T-bills.
+ALTER TABLE risk_profile ADD COLUMN IF NOT EXISTS max_prob_loss NUMERIC(4, 3);
+UPDATE risk_profile SET max_prob_loss = CASE name
+        WHEN 'Conservative' THEN 0.10 WHEN 'Moderate' THEN 0.20 WHEN 'Aggressive' THEN 0.30 END
+WHERE max_prob_loss IS NULL;
+
+INSERT INTO cf_horizon (horizon_months, label, trading_days) VALUES
+    (3, '3M', 63), (6, '6M', 126), (12, '1Y', 252), (36, '3Y', 756), (60, '5Y', 1260)
+ON CONFLICT (horizon_months) DO NOTHING;
+
+INSERT INTO cf_mode (monthly_withdrawal, label, description) VALUES
+    (0,    'Untouched',          'Invest $50k once and never touch it'),
+    (500,  'Withdraw $500/mo',   'Take $500 out every 21 trading days for living expenses'),
+    (1000, 'Withdraw $1,000/mo', 'Take $1,000 out every 21 trading days for living expenses'),
+    (-500, 'Add $500/mo',        'Dollar-cost averaging: add $500 every 21 trading days')
+ON CONFLICT (monthly_withdrawal) DO NOTHING;
