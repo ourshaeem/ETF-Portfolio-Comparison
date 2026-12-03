@@ -53,6 +53,14 @@ class Settings:
     n_sample_paths: int = 40
     seed: int = 42
 
+    # Investor simulator (cash-flow & horizon upgrade). Horizons are fixed at
+    # 3M/6M/1Y/3Y/5Y (analytics/cashflow.py). Withdrawals are $/month, taken every
+    # 21 trading days; a negative value is a monthly contribution (DCA).
+    monthly_withdrawals: tuple[float, ...] = (0.0, 500.0, 1000.0, -500.0)
+    shortfall_floor: float = 25_000.0      # "safety floor" for depletion / shortfall risk
+    cashflow_fan_stride: int = 5           # store fan percentiles weekly
+    allocator_step: float = 0.05           # equity-fraction grid for the horizon-aware allocator
+
     # A/B test: A = 60% SPY / 40% QQQ, B = 50/50 equal weight
     ab_window_days: int = 756          # 3 years of trading days
     ab_step_days: int = 21             # one window per month

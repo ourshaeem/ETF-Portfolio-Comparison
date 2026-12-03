@@ -11,7 +11,8 @@ from .analytics import metrics
 from .analytics.vol_model import forward_realized_vol
 
 TRADING_DAYS = 252
-PERIODS = {"1Y": 1, "3Y": 3, "5Y": 5, "10Y": 10, "MAX": None}
+# Trailing scorecard windows, in months. 3M / 6M feed the short-term "parking money" view.
+PERIODS = {"3M": 3, "6M": 6, "1Y": 12, "3Y": 36, "5Y": 60, "10Y": 120, "MAX": None}
 
 # The portfolios we backtest. A/B test = SPY_60_QQQ_40 (A) vs SPY_50_QQQ_50 (B).
 PORTFOLIOS: dict[str, tuple[str, str, dict[str, float]]] = {
@@ -121,11 +122,11 @@ def period_stats(returns: pd.Series, rf_daily: pd.Series) -> list[dict]:
         return []
     end = r.index.max()
     rows = []
-    for label, years in PERIODS.items():
-        if years is None:
+    for label, months in PERIODS.items():
+        if months is None:
             window = r
         else:
-            start = end - pd.DateOffset(years=years)
+            start = end - pd.DateOffset(months=months)
             if r.index.min() > start + pd.Timedelta(days=7):
                 continue  # not enough history for this period
             window = r[r.index > start]

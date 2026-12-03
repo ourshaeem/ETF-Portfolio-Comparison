@@ -10,7 +10,7 @@ import pandas as pd
 from sqlalchemy import text
 
 from . import db, transform
-from .analytics import ab_test, monte_carlo, vol_model
+from .analytics import ab_test, cashflow, monte_carlo, vol_model
 from .config import Settings, get_settings
 from .extract import alphavantage_client as avc
 from .extract import yfinance_client as yfc
@@ -291,6 +291,9 @@ def run_monte_carlo(s: Settings) -> int:
                 "var95_1y_pct", "mdd_p95", "terminal_p50"]].assign(scenario_code=code))
             log.info("Scenario %-13s max-Sharpe at %3.0f%% QQQ", code, best_w * 100)
 
+        tangency = float(summary.loc[summary["sharpe_median"].idxmax(), "qqq_weight"])
+        cf = run_cashflow(s, asset_r, rf, tangency)
+
         with db.transaction() as conn:
             ids = db.asset_ids(conn)
             conn.execute(
@@ -324,6 +327,7 @@ def run_monte_carlo(s: Settings) -> int:
             recs = [{"run_id": run_id, "profile_id": pid, **monte_carlo.recommend(summary, mv, simulate)}
                     for pid, mv in profiles]
             db.copy_df(conn, "recommendation", pd.DataFrame(recs))
+            load_cashflow(conn, run_id, s, cf)
         db.finish_run(run_id, "success", cal.end)
         best = summary.loc[summary["sharpe_median"].idxmax()]
         log.info("Monte Carlo run %d: unconstrained max-Sharpe at %.0f%% QQQ", run_id, best["qqq_weight"] * 100)
@@ -331,6 +335,51 @@ def run_monte_carlo(s: Settings) -> int:
     except Exception as exc:
         db.finish_run(run_id, "failed", message=str(exc)[:1000])
         raise
+
+
+# ========================================================= INVESTOR SIMULATOR ==
+def run_cashflow(s: Settings, asset_r: np.ndarray, rf: float, tangency_weight: float) -> dict[str, pd.DataFrame]:
+    """Horizon x cash-flow outputs (3M..5Y, untouched / withdrawals / contributions).
+
+    Reuses the base run's simulated asset returns, so these numbers sit on exactly the
+    same market paths as the 5-year frontier. `tangency_weight` is the base run's
+    max-Sharpe QQQ share, used as the equity mix by the horizon-aware allocator.
+    """
+    t0 = time.monotonic()
+    summary, cash, fan = cashflow.run_cashflow_grid(
+        asset_r, s.initial_investment, rf, monte_carlo.allocation_grid(s.weight_step),
+        s.monthly_withdrawals, s.shortfall_floor, s.cashflow_fan_stride,
+    )
+    profiles = [tuple(r) for r in db.read_sql(
+        "SELECT profile_id, name, max_var95_1y_pct::float AS m, max_prob_loss::float AS p "
+        "FROM risk_profile ORDER BY profile_id"
+    ).itertuples(index=False)]
+    recs = cashflow.recommend_by_horizon(
+        asset_r, s.initial_investment, rf, s.monthly_withdrawals, s.shortfall_floor, profiles,
+        tangency_weight, s.allocator_step,
+    )
+    log.info("Investor simulator: %d horizon rows, %d fan rows, %d recommendations in %.1fs",
+             len(summary), len(fan), len(recs), time.monotonic() - t0)
+    return {"summary": summary, "cash": cash, "fan": fan, "recs": recs}
+
+
+def load_cashflow(conn, run_id: int, s: Settings, cf: dict[str, pd.DataFrame]) -> None:
+    """Load the investor-simulator outputs for one Monte Carlo run (same transaction)."""
+    db.upsert_df(conn, "cf_horizon", pd.DataFrame(
+        [{"horizon_months": h, "label": lbl, "trading_days": h * cashflow.DAYS_PER_MONTH}
+         for h, lbl in cashflow.HORIZON_LABELS.items()]), ["horizon_months"], update=False)
+    db.upsert_df(conn, "cf_mode", pd.DataFrame(
+        [{"monthly_withdrawal": w, "label": cashflow.withdrawal_label(w)} for w in s.monthly_withdrawals]),
+        ["monthly_withdrawal"], update=False)
+    conn.execute(
+        text("INSERT INTO mc_cashflow_config VALUES (:r, :i, :f, :fs, :st)"),
+        {"r": run_id, "i": cashflow.DAYS_PER_MONTH, "f": s.shortfall_floor,
+         "fs": s.cashflow_fan_stride, "st": s.allocator_step},
+    )
+    db.copy_df(conn, "mc_cashflow_horizon", cf["cash"].assign(run_id=run_id))
+    db.copy_df(conn, "mc_horizon_summary", cf["summary"].assign(run_id=run_id))
+    db.copy_df(conn, "mc_cashflow_fan", cf["fan"].assign(run_id=run_id))
+    db.copy_df(conn, "mc_horizon_recommendation", cf["recs"].assign(run_id=run_id))
 
 
 # ==================================================================== A/B TEST ==
