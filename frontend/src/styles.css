@@ -133,6 +133,7 @@ a { color: var(--accent); }
 .card-sub { color: var(--ink-2); font-size: 13px; margin: 2px 0 0; }
 .card-head .spacer { flex: 1; }
 .loading { opacity: 0.45; transition: opacity 0.2s; }
+.sim-status { min-height: 24px; color: var(--ink-2); }
 
 /* ----------------------------------------------------------- stat tiles */
 .stat { display: flex; flex-direction: column; gap: 2px; }
