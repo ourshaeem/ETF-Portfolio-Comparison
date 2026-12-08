@@ -40,7 +40,8 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-Period = Literal["1Y", "3Y", "5Y", "10Y", "MAX"]
+Period = Literal["3M", "6M", "1Y", "3Y", "5Y", "10Y", "MAX"]
+Window = Literal["3M", "6M", "1Y", "3Y", "5Y", "10Y"]
 
 
 def _symbols(raw: str) -> list[str]:
@@ -77,6 +78,21 @@ def scorecard(period: Period = "MAX") -> dict:
 @app.get("/api/history/portfolios")
 def portfolios(codes: str | None = None) -> list[dict]:
     return queries.portfolio_history(_symbols(codes) if codes else None)
+
+
+@app.get("/api/history/windows")
+def windows() -> dict:
+    return queries.window_stats()
+
+
+@app.get("/api/history/window-series")
+def window_series(window: Window = "6M", symbols: str = "SPY,QQQ") -> list[dict]:
+    return queries.window_series(window, _symbols(symbols))
+
+
+@app.get("/api/history/recovery")
+def recovery() -> dict:
+    return queries.recovery()
 
 
 # ------------------------------------------------------------ Monte Carlo --
@@ -128,6 +144,48 @@ async def simulate(req: SimulationRequest) -> dict:
         return await asyncio.to_thread(queries.simulate, **req.model_dump())
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+# ----------------------------------------------------- investor simulator --
+WITHDRAWALS = {int(w) for w in settings.monthly_withdrawals}   # $/month; negative = contribution
+HORIZONS = {3, 6, 12, 36, 60}
+
+
+def _check(name: str, value: int, allowed: set[int]) -> int:
+    if value not in allowed:
+        raise HTTPException(status_code=422, detail=f"{name} must be one of {sorted(allowed)}")
+    return value
+
+
+@app.get("/api/sim/horizons")
+def sim_horizons() -> list[dict]:
+    return queries.sim_horizons()
+
+
+@app.get("/api/sim/fan")
+def sim_fan(qqq_weight: float = Query(0.5, ge=0, le=1), monthly_withdrawal: int = 0) -> list[dict]:
+    return queries.sim_fan(qqq_weight, _check("monthly_withdrawal", monthly_withdrawal, WITHDRAWALS))
+
+
+@app.get("/api/sim/histogram")
+def sim_histogram(qqq_weight: float = Query(0.5, ge=0, le=1), monthly_withdrawal: int = 0,
+                  horizon_months: int = 60) -> list[dict]:
+    return queries.sim_histogram(qqq_weight, _check("monthly_withdrawal", monthly_withdrawal, WITHDRAWALS),
+                                 _check("horizon_months", horizon_months, HORIZONS))
+
+
+@app.get("/api/sim/months")
+def sim_months(monthly_withdrawal: int = 0, weights: str = "0,1") -> list[dict]:
+    try:
+        ws = [float(w) for w in weights.split(",") if w.strip()][:5]
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail="weights must be numbers between 0 and 1") from exc
+    return queries.sim_months(_check("monthly_withdrawal", monthly_withdrawal, WITHDRAWALS), ws)
+
+
+@app.get("/api/sim/recommendations")
+def sim_recommendations() -> list[dict]:
+    return queries.goal_recommendations()
 
 
 # ---------------------------------------------------------- A/B test & ML --

@@ -12,7 +12,7 @@ import numpy as np
 import pandas as pd
 
 from . import db
-from .analytics import monte_carlo
+from .analytics import cashflow, monte_carlo
 from .config import get_settings
 
 TRADING_DAYS = 252
@@ -104,6 +104,40 @@ def portfolio_history(codes: list[str] | None = None) -> list[dict]:
     df = _weekly(df, "trade_date", "portfolio_code")
     df["trade_date"] = df["trade_date"].dt.date
     return _records(df.dropna())
+
+
+def window_stats() -> dict:
+    """Rolling holding-window win/loss rates per ETF and the QQQ-vs-SPY head-to-head."""
+    return {
+        "stats": _records(db.read_sql(
+            "SELECT * FROM tv_hist_window_stats ORDER BY window_days, is_core DESC, symbol")),
+        "head_to_head": _records(db.read_sql("SELECT * FROM tv_hist_qqq_vs_spy ORDER BY window_days")),
+    }
+
+
+def window_series(window: str, symbols: list[str]) -> list[dict]:
+    """Return of every rolling `window` (e.g. '6M') ending on each date, thinned to weekly."""
+    df = db.read_sql(
+        """SELECT symbol, window_end, window_return FROM tv_hist_window_returns
+           WHERE window_label = :w AND symbol = ANY(:symbols) ORDER BY window_end""",
+        {"w": window, "symbols": symbols}, parse_dates=["window_end"],
+    )
+    if df.empty:
+        return []
+    df = _weekly(df, "window_end", "symbol")
+    df["window_end"] = df["window_end"].dt.date
+    return _records(df)
+
+
+def recovery() -> dict:
+    """Months-to-recovery KPIs and every drawdown of 10% or more ("stuck underwater")."""
+    return {
+        "kpi": _records(db.read_sql("SELECT * FROM tv_hist_recovery_kpi ORDER BY is_core DESC, symbol")),
+        "episodes": _records(db.read_sql(
+            """SELECT symbol, peak_date, trough_date, recovery_date, recovered, depth, months_to_trough,
+                      months_underwater
+               FROM tv_hist_drawdown_episodes WHERE depth >= 0.10 ORDER BY symbol, peak_date""")),
+    }
 
 
 # ------------------------------------------------------------- Monte Carlo --
@@ -224,6 +258,66 @@ def recommend_for(max_var_pct: float, n_paths: int | None = None) -> dict:
         "qqq_dollars": initial * f * w, "spy_dollars": initial * f * (1 - w), "tbill_dollars": initial * (1 - f),
     })
     return {k: (float(v) if isinstance(v, (np.floating, np.integer)) else v) for k, v in rec.items()}
+
+
+# ------------------------------------------------------- investor simulator --
+HORIZON_COLUMNS = (
+    "horizon_months, horizon_label, monthly_withdrawal, cashflow_label, qqq_weight, net_cash_in, "
+    "planned_withdrawals, tbill_wealth, tbill_balance, plan_sustainable, value_p05, value_p25, value_p50, "
+    "value_p75, value_p95, withdrawn_median, wealth_p05, wealth_p50, wealth_p95, median_gain_vs_tbills, "
+    "bad_case_loss, prob_loss, prob_below_initial, prob_below_floor, prob_depleted, var95_pct, "
+    "initial_investment, shortfall_floor"
+)
+
+
+def sim_horizons() -> list[dict]:
+    """Every (allocation, cash-flow mode, horizon): chance of loss, floor and depletion risk, vs T-bills."""
+    return _records(db.read_sql(
+        f"SELECT {HORIZON_COLUMNS} FROM tv_mc_horizon ORDER BY monthly_withdrawal, qqq_weight, horizon_months"))
+
+
+def sim_fan(qqq_weight: float, monthly_withdrawal: float) -> list[dict]:
+    """Balance percentiles over time, plus `tbill`: the same cash-flow plan held in T-bills."""
+    df = db.read_sql(
+        """SELECT step, months_ahead, p05, p25, p50, p75, p95 FROM tv_mc_cashflow_fan
+           WHERE qqq_weight = :w AND monthly_withdrawal = :m ORDER BY step""",
+        {"w": round(qqq_weight, 2), "m": monthly_withdrawal},
+    )
+    cfg = db.read_sql(
+        """SELECT c.risk_free_annual, c.initial_investment, f.withdrawal_interval_days, f.fan_stride_days
+           FROM mc_run_config c JOIN mc_cashflow_config f USING (run_id)
+           WHERE c.run_id = latest_run_id('monte_carlo')""")
+    if not df.empty and not cfg.empty:
+        c = cfg.iloc[0]
+        rates = np.full((int(df["step"].max()), 1), float(c["risk_free_annual"]) / TRADING_DAYS)
+        tbill = cashflow.simulate_cashflows(
+            rates, float(c["initial_investment"]), monthly_withdrawal,
+            int(c["withdrawal_interval_days"]), fan_stride=int(c["fan_stride_days"])).fan
+        df = df.merge(tbill[["step", "p50"]].rename(columns={"p50": "tbill"}), on="step", how="left")
+    return _records(df)
+
+
+def sim_histogram(qqq_weight: float, monthly_withdrawal: float, horizon_months: int) -> list[dict]:
+    return _records(db.read_sql(
+        """SELECT bin, bin_lo, bin_hi, bin_mid, n_paths, share_of_paths, zone FROM tv_mc_horizon_hist
+           WHERE qqq_weight = :w AND monthly_withdrawal = :m AND horizon_months = :h ORDER BY bin""",
+        {"w": round(qqq_weight, 2), "m": monthly_withdrawal, "h": horizon_months},
+    ))
+
+
+def sim_months(monthly_withdrawal: float, weights: list[float]) -> list[dict]:
+    """Month-by-month chance of being underwater / under the floor / out of money."""
+    return _records(db.read_sql(
+        """SELECT qqq_weight, month, prob_loss, prob_below_floor, prob_depleted FROM tv_mc_cashflow_month
+           WHERE monthly_withdrawal = :m AND qqq_weight = ANY(:ws) ORDER BY qqq_weight, month""",
+        {"m": monthly_withdrawal, "ws": [round(w, 2) for w in weights]},
+    ))
+
+
+def goal_recommendations() -> list[dict]:
+    """Horizon- and cash-flow-aware SPY/QQQ/T-bill plans for every risk profile."""
+    return _records(db.read_sql(
+        "SELECT * FROM tv_horizon_recommendation ORDER BY profile_id, monthly_withdrawal, horizon_months"))
 
 
 # ----------------------------------------------------------------- A/B test --
