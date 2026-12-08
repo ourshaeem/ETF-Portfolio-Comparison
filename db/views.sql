@@ -291,14 +291,19 @@ CROSS JOIN LATERAL (VALUES ('Made money', 1, s.pct_positive), ('Lost money', 2, 
     AS o(outcome, sort_order, share);
 
 -- Head-to-head on the same windows: "QQQ beat SPY X% of the time but lost money Y%".
+-- QQQ and SPY are paired by grouping on the window, not by joining the view to
+-- itself: with Tableau's window_label filter the planner ran the self-join as a
+-- nested loop that recomputed the window functions per row (minutes per query).
 CREATE OR REPLACE VIEW tv_hist_qqq_vs_spy AS
 WITH pair AS (
-    SELECT q.window_label, q.window_days, q.window_end,
-           q.window_return AS qqq_return, s.window_return AS spy_return
-    FROM tv_hist_window_returns q
-    JOIN tv_hist_window_returns s
-      ON s.window_end = q.window_end AND s.window_label = q.window_label AND s.symbol = 'SPY'
-    WHERE q.symbol = 'QQQ'
+    SELECT window_label, window_days, window_end,
+           max(window_return) FILTER (WHERE symbol = 'QQQ') AS qqq_return,
+           max(window_return) FILTER (WHERE symbol = 'SPY') AS spy_return
+    FROM tv_hist_window_returns
+    WHERE symbol IN ('QQQ', 'SPY')
+    GROUP BY window_label, window_days, window_end
+    HAVING count(*) FILTER (WHERE symbol = 'QQQ') > 0
+       AND count(*) FILTER (WHERE symbol = 'SPY') > 0
 ), agg AS (
     SELECT window_label, window_days, count(*) AS n_windows,
            min(window_end) AS first_window_end, max(window_end) AS last_window_end,
