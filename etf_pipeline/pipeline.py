@@ -346,7 +346,7 @@ def run_cashflow(s: Settings, asset_r: np.ndarray, rf: float, tangency_weight: f
     max-Sharpe QQQ share, used as the equity mix by the horizon-aware allocator.
     """
     t0 = time.monotonic()
-    summary, cash, fan = cashflow.run_cashflow_grid(
+    grid = cashflow.run_cashflow_grid(
         asset_r, s.initial_investment, rf, monte_carlo.allocation_grid(s.weight_step),
         s.monthly_withdrawals, s.shortfall_floor, s.cashflow_fan_stride,
     )
@@ -356,11 +356,12 @@ def run_cashflow(s: Settings, asset_r: np.ndarray, rf: float, tangency_weight: f
     ).itertuples(index=False)]
     recs = cashflow.recommend_by_horizon(
         asset_r, s.initial_investment, rf, s.monthly_withdrawals, s.shortfall_floor, profiles,
-        tangency_weight, s.allocator_step,
+        tangency_weight, s.allocator_step, summary=grid.summary,
     )
-    log.info("Investor simulator: %d horizon rows, %d fan rows, %d recommendations in %.1fs",
-             len(summary), len(fan), len(recs), time.monotonic() - t0)
-    return {"summary": summary, "cash": cash, "fan": fan, "recs": recs}
+    log.info("Investor simulator: %d horizon rows, %d fan rows, %d monthly rows, %d recommendations in %.1fs",
+             len(grid.summary), len(grid.fan), len(grid.monthly), len(recs), time.monotonic() - t0)
+    return {"summary": grid.summary, "cash": grid.cash, "fan": grid.fan, "monthly": grid.monthly,
+            "bins": grid.bins, "hist": grid.hist, "recs": recs}
 
 
 def load_cashflow(conn, run_id: int, s: Settings, cf: dict[str, pd.DataFrame]) -> None:
@@ -379,6 +380,9 @@ def load_cashflow(conn, run_id: int, s: Settings, cf: dict[str, pd.DataFrame]) -
     db.copy_df(conn, "mc_cashflow_horizon", cf["cash"].assign(run_id=run_id))
     db.copy_df(conn, "mc_horizon_summary", cf["summary"].assign(run_id=run_id))
     db.copy_df(conn, "mc_cashflow_fan", cf["fan"].assign(run_id=run_id))
+    db.copy_df(conn, "mc_cashflow_month", cf["monthly"].assign(run_id=run_id))
+    db.copy_df(conn, "mc_horizon_bin", cf["bins"].assign(run_id=run_id))
+    db.copy_df(conn, "mc_horizon_hist", cf["hist"].assign(run_id=run_id))
     db.copy_df(conn, "mc_horizon_recommendation", cf["recs"].assign(run_id=run_id))
 
 
