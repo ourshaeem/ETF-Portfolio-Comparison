@@ -243,14 +243,17 @@ WHERE q.quote_ts > now() - interval '7 days';
 
 -- ---------------------------------------- D1: Historical reality check (new) --
 -- Long format: one row per (ETF, window end date, window length), so Tableau's
--- p_period parameter can filter window_label to '3M' / '6M' / '1Y'.
+-- p_period parameter can filter window_label to '3M' ... '10Y'.
 -- Windows overlap (one per trading day), which is standard for rolling-window stats.
 CREATE OR REPLACE VIEW tv_hist_window_returns AS
 WITH r AS (
     SELECT a.symbol, a.is_core, p.trade_date, p.adj_close,
-           LAG(p.adj_close, 63)  OVER w AS adj_3m,
-           LAG(p.adj_close, 126) OVER w AS adj_6m,
-           LAG(p.adj_close, 252) OVER w AS adj_1y
+           LAG(p.adj_close, 63)   OVER w AS adj_3m,
+           LAG(p.adj_close, 126)  OVER w AS adj_6m,
+           LAG(p.adj_close, 252)  OVER w AS adj_1y,
+           LAG(p.adj_close, 756)  OVER w AS adj_3y,
+           LAG(p.adj_close, 1260) OVER w AS adj_5y,
+           LAG(p.adj_close, 2520) OVER w AS adj_10y
     FROM price_daily p
     JOIN asset a ON a.asset_id = p.asset_id
     WHERE a.asset_class = 'ETF'
@@ -259,11 +262,12 @@ WITH r AS (
 SELECT r.symbol, r.is_core, r.trade_date AS window_end,
        v.window_label, v.window_days, (r.adj_close / v.start_price - 1)::float AS window_return
 FROM r
-CROSS JOIN LATERAL (VALUES ('3M', 63, r.adj_3m), ('6M', 126, r.adj_6m), ('1Y', 252, r.adj_1y))
+CROSS JOIN LATERAL (VALUES ('3M', 63, r.adj_3m), ('6M', 126, r.adj_6m), ('1Y', 252, r.adj_1y),
+                           ('3Y', 756, r.adj_3y), ('5Y', 1260, r.adj_5y), ('10Y', 2520, r.adj_10y))
     AS v(window_label, window_days, start_price)
 WHERE v.start_price IS NOT NULL;
 
--- Win/loss rate of every historical 3M / 6M / 1Y holding window, per ETF.
+-- Win/loss rate of every historical holding window, per ETF.
 CREATE OR REPLACE VIEW tv_hist_window_stats AS
 SELECT symbol, is_core, window_label, window_days,
        count(*)                                                        AS n_windows,
@@ -277,6 +281,14 @@ SELECT symbol, is_core, window_label, window_days,
        max(window_return)                                              AS best_return
 FROM tv_hist_window_returns
 GROUP BY symbol, is_core, window_label, window_days;
+
+-- The same split, one row per outcome: a stacked win/loss bar in Tableau
+-- (Rows = symbol, Columns = share, Colour = outcome, filter window_label = p_period).
+CREATE OR REPLACE VIEW tv_hist_window_outcome AS
+SELECT s.symbol, s.is_core, s.window_label, s.window_days, s.n_windows, o.outcome, o.sort_order, o.share
+FROM tv_hist_window_stats s
+CROSS JOIN LATERAL (VALUES ('Made money', 1, s.pct_positive), ('Lost money', 2, s.pct_negative))
+    AS o(outcome, sort_order, share);
 
 -- Head-to-head on the same windows: "QQQ beat SPY X% of the time but lost money Y%".
 CREATE OR REPLACE VIEW tv_hist_qqq_vs_spy AS
@@ -348,33 +360,50 @@ FROM dated dt
 JOIN asset a ON a.asset_id = dt.asset_id
 WHERE a.asset_class = 'ETF';
 
--- Months-to-recovery KPI tiles for D1.
+-- Months-to-recovery KPI tiles for D1. kpi_text is a ready-made sentence for a text sheet.
 CREATE OR REPLACE VIEW tv_hist_recovery_kpi AS
 WITH e AS (SELECT * FROM tv_hist_drawdown_episodes),
 worst AS (
-    SELECT DISTINCT ON (symbol) symbol, depth, peak_date, trough_date, recovery_date, months_underwater
+    SELECT DISTINCT ON (symbol) symbol, is_core, depth, peak_date, trough_date, recovery_date, months_underwater
     FROM e ORDER BY symbol, depth DESC
+),
+stats AS (
+    SELECT symbol,
+           max(months_underwater)                     AS max_months_underwater,
+           count(*) FILTER (WHERE depth >= 0.10)      AS n_drawdowns_10pct,
+           round((percentile_cont(0.5) WITHIN GROUP (ORDER BY months_underwater)
+                  FILTER (WHERE depth >= 0.10 AND recovered))::numeric, 1)::float AS median_months_underwater_10pct
+    FROM e
+    GROUP BY symbol
 ),
 cur AS (
     SELECT DISTINCT ON (a.symbol) a.symbol, (-f.drawdown)::float AS current_drawdown
     FROM asset_feature_daily f JOIN asset a ON a.asset_id = f.asset_id
     ORDER BY a.symbol, f.trade_date DESC
 )
-SELECT w.symbol,
+SELECT w.symbol, w.is_core,
        w.depth             AS worst_drawdown,
        w.peak_date         AS worst_peak_date,
        w.trough_date       AS worst_trough_date,
        w.recovery_date     AS worst_recovery_date,
        w.months_underwater AS worst_months_underwater,
-       (SELECT max(months_underwater) FROM e WHERE e.symbol = w.symbol) AS max_months_underwater,
-       (SELECT count(*) FROM e WHERE e.symbol = w.symbol AND e.depth >= 0.10) AS n_drawdowns_10pct,
-       (SELECT round(percentile_cont(0.5) WITHIN GROUP (ORDER BY months_underwater)::numeric, 1)::float
-          FROM e WHERE e.symbol = w.symbol AND e.depth >= 0.10 AND e.recovered) AS median_months_underwater_10pct,
-       c.current_drawdown
+       s.max_months_underwater, s.n_drawdowns_10pct, s.median_months_underwater_10pct,
+       c.current_drawdown,
+       w.symbol || ': investing at the ' || to_char(w.peak_date, 'Mon YYYY') || ' peak meant a '
+           || round((w.depth * 100)::numeric) || '% fall and '
+           || CASE WHEN w.months_underwater >= 24 THEN round((w.months_underwater / 12)::numeric, 1) || ' years'
+                   ELSE round(w.months_underwater::numeric) || ' months' END
+           || CASE WHEN w.recovery_date IS NULL THEN ' underwater so far'
+                   ELSE ' underwater (break-even ' || to_char(w.recovery_date, 'Mon YYYY') || ')' END
+           || '. A typical 10%+ dip took ' || COALESCE(s.median_months_underwater_10pct::text, '?')
+           || ' months to recover.' AS kpi_text
 FROM worst w
+JOIN stats s ON s.symbol = w.symbol
 LEFT JOIN cur c ON c.symbol = w.symbol;
 
 -- -------------------------------- D2: Cash-flow & horizon simulator (new) --
+-- One row per (allocation, cash-flow mode, horizon). Filter in Tableau with
+-- qqq_weight = [p_qqq_weight], monthly_withdrawal = [p_withdrawal], horizon_months = [p_horizon].
 CREATE OR REPLACE VIEW tv_mc_horizon AS
 SELECT s.run_id, r.as_of_date,
        s.horizon_months, h.label AS horizon_label, h.trading_days,
@@ -382,13 +411,23 @@ SELECT s.run_id, r.as_of_date,
        s.qqq_weight::float AS qqq_weight, (1 - s.qqq_weight)::float AS spy_weight,
        to_char(s.qqq_weight * 100, 'FM990') || '% QQQ / ' ||
        to_char((1 - s.qqq_weight) * 100, 'FM990') || '% SPY' AS allocation_label,
-       ch.net_cash_in, ch.planned_withdrawals, ch.tbill_wealth,
+       ch.net_cash_in, ch.planned_withdrawals, ch.tbill_wealth, ch.tbill_balance, ch.plan_sustainable,
        s.value_mean, s.value_p05, s.value_p25, s.value_p50, s.value_p75, s.value_p95,
        s.withdrawn_median, s.wealth_mean, s.wealth_p05, s.wealth_p50, s.wealth_p95,
        s.wealth_p50 - ch.tbill_wealth AS median_gain_vs_tbills,
+       ch.net_cash_in - s.wealth_p05  AS bad_case_loss,      -- $ lost in the 1-in-20 bad case
        s.prob_loss, s.prob_below_initial, s.prob_below_floor, s.prob_depleted,
        s.var95_pct, s.median_return_pct,
-       c.initial_investment::float AS initial_investment, cc.shortfall_floor::float AS shortfall_floor
+       c.initial_investment::float AS initial_investment, cc.shortfall_floor::float AS shortfall_floor,
+       'Chance of a loss ' || round((s.prob_loss * 100)::numeric) || '% (T-bills 0%) · 1-in-20 bad case '
+           || CASE WHEN ch.net_cash_in - s.wealth_p05 > 0
+                   THEN '-' || to_char(ch.net_cash_in - s.wealth_p05, 'FM$999,999,990')
+                   ELSE '+' || to_char(s.wealth_p05 - ch.net_cash_in, 'FM$999,999,990') END
+           || ' · median ' || to_char(s.wealth_p50, 'FM$999,999,990')
+           || ' vs ' || to_char(ch.tbill_wealth, 'FM$999,999,990') || ' in T-bills'
+           || ' · dips under ' || to_char(cc.shortfall_floor, 'FM$999,999,990') || ' '
+           || round((s.prob_below_floor * 100)::numeric) || '% · runs out '
+           || round((s.prob_depleted * 100)::numeric) || '%' AS kpi_text
 FROM mc_horizon_summary s
 JOIN mc_cashflow_horizon ch USING (run_id, monthly_withdrawal, horizon_months)
 JOIN cf_horizon h           USING (horizon_months)
@@ -399,7 +438,7 @@ JOIN mc_cashflow_config cc  USING (run_id)
 WHERE s.run_id = latest_run_id('monte_carlo');
 
 -- Fan chart that bends down under withdrawals. Filter in Tableau with
--- [Step] <= [p_horizon trading days] and [Monthly Withdrawal] = [p_withdrawal].
+-- [Months Ahead] <= [p_horizon] and [Monthly Withdrawal] = [p_withdrawal].
 CREATE OR REPLACE VIEW tv_mc_cashflow_fan AS
 SELECT f.qqq_weight::float AS qqq_weight,
        f.monthly_withdrawal::float AS monthly_withdrawal, m.label AS cashflow_label,
@@ -413,9 +452,47 @@ JOIN cf_mode m   ON m.monthly_withdrawal = f.monthly_withdrawal
 JOIN model_run r ON r.run_id = f.run_id
 WHERE f.run_id = latest_run_id('monte_carlo');
 
+-- Month-by-month: chance of being underwater, of having dipped under the floor, and of
+-- having run out. Compare 0% / 100% QQQ / [p_qqq_weight] under [p_withdrawal].
+CREATE OR REPLACE VIEW tv_mc_cashflow_month AS
+SELECT f.qqq_weight::float AS qqq_weight,
+       to_char(f.qqq_weight * 100, 'FM990') || '% QQQ / ' ||
+       to_char((1 - f.qqq_weight) * 100, 'FM990') || '% SPY' AS allocation_label,
+       f.monthly_withdrawal::float AS monthly_withdrawal, m.label AS cashflow_label,
+       f.month, f.prob_loss, f.prob_below_floor, f.prob_depleted,
+       cc.shortfall_floor::float AS shortfall_floor
+FROM mc_cashflow_month f
+JOIN cf_mode m             ON m.monthly_withdrawal = f.monthly_withdrawal
+JOIN mc_cashflow_config cc ON cc.run_id = f.run_id
+WHERE f.run_id = latest_run_id('monte_carlo');
+
+-- Where the balance ends up at each horizon (shared bins per horizon).
+CREATE OR REPLACE VIEW tv_mc_horizon_hist AS
+SELECT hh.horizon_months, h.label AS horizon_label,
+       hh.qqq_weight::float AS qqq_weight,
+       hh.monthly_withdrawal::float AS monthly_withdrawal, m.label AS cashflow_label,
+       hh.bin, b.bin_lo, b.bin_hi, (b.bin_lo + b.bin_hi) / 2 AS bin_mid,
+       hh.n_paths,
+       hh.n_paths::float / sum(hh.n_paths) OVER (PARTITION BY hh.horizon_months, hh.qqq_weight, hh.monthly_withdrawal)
+           AS share_of_paths,
+       CASE WHEN (b.bin_lo + b.bin_hi) / 2 < cc.shortfall_floor
+                THEN 'Under the ' || to_char(cc.shortfall_floor, 'FM$999,999,990') || ' floor'
+            WHEN (b.bin_lo + b.bin_hi) / 2 < c.initial_investment
+                THEN 'Under ' || to_char(c.initial_investment, 'FM$999,999,990')
+            ELSE to_char(c.initial_investment, 'FM$999,999,990') || ' or more' END AS zone
+FROM mc_horizon_hist hh
+JOIN mc_horizon_bin b      USING (run_id, horizon_months, monthly_withdrawal, bin)
+JOIN cf_horizon h          USING (horizon_months)
+JOIN cf_mode m             USING (monthly_withdrawal)
+JOIN mc_run_config c       USING (run_id)
+JOIN mc_cashflow_config cc USING (run_id)
+WHERE hh.run_id = latest_run_id('monte_carlo');
+
 -- ---------------------------- D3: Personalised allocator by horizon (new) --
+-- all_qqq_* / all_spy_*: the same goal put entirely in one ETF, for the "don't go
+-- all-in on QQQ for a 3-month goal" comparison.
 CREATE OR REPLACE VIEW tv_horizon_recommendation AS
-SELECT rp.name AS risk_profile, rp.max_var95_1y_pct::float AS max_loss_pct,
+SELECT rp.name AS risk_profile, rp.profile_id, rp.max_var95_1y_pct::float AS max_loss_pct,
        rp.max_prob_loss::float AS max_prob_loss,
        rec.horizon_months, h.label AS horizon_label,
        rec.monthly_withdrawal::float AS monthly_withdrawal, m.label AS cashflow_label,
@@ -427,15 +504,35 @@ SELECT rp.name AS risk_profile, rp.max_var95_1y_pct::float AS max_loss_pct,
        round(c.initial_investment * rec.equity_fraction * rec.recommended_qqq_weight, 2)::float       AS qqq_dollars,
        round(c.initial_investment * rec.equity_fraction * (1 - rec.recommended_qqq_weight), 2)::float AS spy_dollars,
        round(c.initial_investment * (1 - rec.equity_fraction), 2)::float                              AS tbill_dollars,
-       rec.rationale,
+       rec.binding_check, rec.bad_year_loss_pct, rec.rationale,
        rec.value_p05, rec.value_p50, rec.value_p95, rec.wealth_mean, rec.wealth_p05, rec.wealth_p50,
-       rec.var95_pct, rec.prob_loss, rec.prob_below_floor, rec.prob_depleted
+       rec.var95_pct, rec.prob_loss, rec.prob_below_floor, rec.prob_depleted,
+       ch.net_cash_in, ch.tbill_wealth, ch.plan_sustainable,
+       q.prob_loss                AS all_qqq_prob_loss,
+       ch.net_cash_in - q.wealth_p05  AS all_qqq_bad_case_loss,
+       sp.prob_loss               AS all_spy_prob_loss,
+       ch.net_cash_in - sp.wealth_p05 AS all_spy_bad_case_loss
 FROM mc_horizon_recommendation rec
-JOIN risk_profile rp ON rp.profile_id = rec.profile_id
-JOIN cf_horizon h    ON h.horizon_months = rec.horizon_months
-JOIN cf_mode m       ON m.monthly_withdrawal = rec.monthly_withdrawal
-JOIN mc_run_config c ON c.run_id = rec.run_id
+JOIN risk_profile rp        ON rp.profile_id = rec.profile_id
+JOIN cf_horizon h           ON h.horizon_months = rec.horizon_months
+JOIN cf_mode m              ON m.monthly_withdrawal = rec.monthly_withdrawal
+JOIN mc_run_config c        ON c.run_id = rec.run_id
+JOIN mc_cashflow_horizon ch ON ch.run_id = rec.run_id AND ch.monthly_withdrawal = rec.monthly_withdrawal
+                           AND ch.horizon_months = rec.horizon_months
+LEFT JOIN mc_horizon_summary q  ON q.run_id = rec.run_id AND q.monthly_withdrawal = rec.monthly_withdrawal
+                               AND q.horizon_months = rec.horizon_months AND q.qqq_weight = 1
+LEFT JOIN mc_horizon_summary sp ON sp.run_id = rec.run_id AND sp.monthly_withdrawal = rec.monthly_withdrawal
+                               AND sp.horizon_months = rec.horizon_months AND sp.qqq_weight = 0
 WHERE rec.run_id = latest_run_id('monte_carlo');
+
+-- The same plans, one row per sleeve: a stacked $ bar per risk profile in Tableau.
+CREATE OR REPLACE VIEW tv_horizon_recommendation_long AS
+SELECT r.risk_profile, r.profile_id, r.horizon_months, r.horizon_label,
+       r.monthly_withdrawal, r.cashflow_label, s.sleeve, s.sort_order, s.weight, s.dollars
+FROM tv_horizon_recommendation r
+CROSS JOIN LATERAL (VALUES ('QQQ', 1, r.qqq_weight, r.qqq_dollars),
+                           ('SPY', 2, r.spy_weight, r.spy_dollars),
+                           ('T-bills', 3, r.tbill_weight, r.tbill_dollars)) AS s(sleeve, sort_order, weight, dollars);
 
 -- -------------------------------------------------- read-only Tableau login --
 DO $$

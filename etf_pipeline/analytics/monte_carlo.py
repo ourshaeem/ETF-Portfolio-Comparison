@@ -239,20 +239,24 @@ RECOMMENDATION_METRICS = (
 )
 
 
-def cash_sleeve(simulate, qqq_weight: float, max_var_pct: float, iterations: int = 12) -> tuple[float, dict]:
-    """Largest equity fraction (rest in T-bills) whose 1-year 95% VaR <= max_var_pct.
+def cash_sleeve(simulate, qqq_weight: float, max_var_pct: float, step: float = 0.01) -> tuple[float, dict]:
+    """Largest equity fraction on a `step` grid (rest in T-bills) whose 1-year 95% VaR <= max_var_pct.
 
     `simulate(qqq_weight, equity_fraction) -> summary dict`. VaR rises monotonically
-    with equity exposure, so a bisection converges quickly.
+    with equity exposure, so a bisection over the grid needs ~7 runs. Searching the grid
+    itself (not a continuous fraction rounded down) gives the same answer as the
+    investor simulator's 1%-grid allocator.
     """
-    lo, hi = 0.0, 1.0
-    for _ in range(iterations):
-        mid = (lo + hi) / 2
-        if simulate(qqq_weight, mid)["var95_1y_pct"] <= max_var_pct:
+    lo, hi = 0, int(round(1 / step))           # grid indices: 0% equity always fits
+    if simulate(qqq_weight, 1.0)["var95_1y_pct"] <= max_var_pct:
+        lo = hi
+    while hi - lo > 1:
+        mid = (lo + hi) // 2
+        if simulate(qqq_weight, mid * step)["var95_1y_pct"] <= max_var_pct:
             lo = mid
         else:
             hi = mid
-    frac = float(np.floor(lo * 100) / 100)  # round down to whole percent: stays within tolerance
+    frac = round(lo * step, 4)
     return frac, simulate(qqq_weight, frac)
 
 

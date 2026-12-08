@@ -55,15 +55,15 @@ flowchart LR
 |---|---|
 | Free APIs only, no CSVs | yfinance + Alpha Vantage straight into Postgres. The repo contains no data files. |
 | API → Python → Tableau live connection | Pipeline writes to Postgres; Tableau connects live to the `tv_*` views |
-| 3 Tableau dashboards | Historical Performance · Risk & Monte Carlo Fan Chart · A/B Comparison & Allocator (workbook in `tableau/`) |
+| 3 Tableau dashboards | D1 Historical Reality Check · D2 Cash-Flow and Horizon Simulator · D3 Strategy and Personalized Allocator, driven by `p_period`, `p_horizon`, `p_withdrawal` and `p_qqq_weight` (workbook in `tableau/`, wiring in [docs/investor_simulator.md](docs/investor_simulator.md)) |
 | Statistical model | GBM Monte Carlo, 10k paths, 0–100% QQQ in 5% steps; Sharpe, Sortino, VaR/CVaR, max drawdown ([monte_carlo.py](etf_pipeline/analytics/monte_carlo.py)) |
 | A/B test (t-test or bootstrap) | Paired t-test on rolling 3-yr Sharpe, the Newey-West corrected version, a paired t-test on daily returns, and a 1,000-iteration block bootstrap ([ab_test.py](etf_pipeline/analytics/ab_test.py)) |
 | Business recommendation | [docs/business_recommendation.md](docs/business_recommendation.md) |
 | Python, database, GitHub, Docker | All of the above. `docker compose up` runs everything; CI runs on GitHub Actions. |
 | **Custom ML model** | Next-month volatility forecaster: HAR-RV + gradient boosting on its residuals, with walk-forward validation against naive and HAR baselines. Its forecast feeds a Monte Carlo scenario. ([vol_model.py](etf_pipeline/analytics/vol_model.py)) |
-| **DBMS in 2NF** | 44 tables + 30 Tableau views; every non-key attribute depends on the whole key (rationale in the header of [schema.sql](db/schema.sql)) |
+| **DBMS in 2NF** | 47 tables + 34 Tableau views; every non-key attribute depends on the whole key (rationale in the header of [schema.sql](db/schema.sql)) |
 | **Working AI integration** | Claude (`claude-opus-5-5`) answers questions by calling 8 tools that query the live DB and run new simulations ([analyst.py](etf_pipeline/ai/analyst.py)) |
-| **Modern web front-end** | React 18 + TypeScript + Vite + Recharts. Six views, dark mode, a table view behind every chart, colour-blind-validated palette. |
+| **Modern web front-end** | React 18 + TypeScript + Vite + Recharts. Seven views (including the investor simulator), dark mode, a table view behind every chart, colour-blind-validated palette. |
 | **Docker / cloud deployment** | 4-service `docker-compose.yml`; the same images deploy to any Docker host (see [Deploying](#deploying-to-the-cloud)) |
 | **Data streaming / WebSockets** | Yahoo push WebSocket → FastAPI hub → browser WebSocket (`/ws/quotes`) + `live_quote` table (visible in Tableau) |
 
@@ -142,8 +142,9 @@ tests/                   pytest suite
   at 3M / 6M / 1Y / 3Y / 5Y: probability of loss, probability of falling below a $25k floor or
   running out, and the same plan in T-bills as a risk-free benchmark. Withdrawing after a drop sells
   shares at the bottom (Sequence of Returns Risk), which is why the withdrawal fan bends down. A
-  horizon-aware allocator sizes the T-bill sleeve per goal: the most stock whose chance of any loss
-  and 1-in-20 bad case both stay within the profile's limits. Historically, rolling 3M/6M/1Y win
+  horizon-aware allocator sizes the T-bill sleeve per goal: the most stock whose chance of any loss,
+  1-in-20 bad-year loss and (when withdrawing) chance of dipping under $25k all stay within the
+  profile's limits. Historically, rolling 3M/6M/1Y win
   rates and drawdown recovery times answer the same questions from real data.
   ([cashflow.py](etf_pipeline/analytics/cashflow.py), [docs/investor_simulator.md](docs/investor_simulator.md))
 - **Sensitivity:** the frontier is re-run on 15-, 10- and 5-year windows, with an equal-Sharpe
@@ -169,6 +170,9 @@ Where an attribute depends on only part of a key, it moves to its own table:
   `ml_vol_prediction (run, asset, model, date)`.
 - **Net cash in and the T-bill benchmark** depend on `(run, cash-flow mode, horizon)` but not on
   the allocation, so they live in `mc_cashflow_horizon`, not in each `mc_horizon_summary` row.
+- **Histogram bin edges** depend on `(run, horizon, cash-flow mode, bin)` but not on the
+  allocation, so they live in `mc_horizon_bin`, not in each `mc_horizon_hist` row. Each cash-flow
+  mode gets its own edges, so a withdrawal histogram is not squeezed onto the untouched axis.
 - **Holding names** depend on the security, so they live in `security`, not in
   `asset_holding (asset, security, as_of)`.
 
@@ -182,6 +186,10 @@ Tableau reads only the `tv_*` views, which always resolve to the latest successf
 - `get_ab_test_results`, `get_historical_scorecard`
 - `simulate_portfolio` (a new 5,000-path simulation)
 - `get_volatility_forecast`, `get_live_quotes`
+- Investor questions: `get_horizon_risk` (chance of a loss, T-bills, 1-in-20 case by goal date and
+  cash flow), `get_drain_timeline` (bad-market month the balance dips under $25k or runs out),
+  `get_goal_plan` (goal-based SPY/QQQ/T-bill plan), `get_holding_window_history`,
+  `get_recovery_history`
 
 Every number in an answer therefore comes from the current data. Each question and answer is
 logged to `ai_interaction`. The server-side refusal fallback is enabled. Without

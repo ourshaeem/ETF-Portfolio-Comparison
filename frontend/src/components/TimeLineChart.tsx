@@ -4,7 +4,7 @@ import {
 } from "recharts";
 import { ChartTooltip } from "./ChartTooltip";
 import { Colors } from "../theme";
-import { shortDate, year } from "../format";
+import { dayDate, fullDate, shortDate, year } from "../format";
 
 export interface Series {
   key: string;
@@ -49,7 +49,7 @@ export function TimeLineChart({
         <CartesianGrid vertical={false} stroke={colors.grid} />
         <XAxis
           dataKey={xKey}
-          tickFormatter={spanYears > 3 ? year : shortDate}
+          tickFormatter={spanYears > 3 ? year : spanYears > 1 ? shortDate : dayDate}
           ticks={yearTicks}
           interval={yearTicks ? 0 : "preserveStartEnd"}
           minTickGap={yearTicks ? 0 : 48}
@@ -70,7 +70,7 @@ export function TimeLineChart({
         {referenceY != null && <ReferenceLine y={referenceY} stroke={colors.axis} />}
         <Tooltip
           cursor={{ stroke: colors["ink-2"], strokeWidth: 1 }}
-          content={(p: any) => <ChartTooltip {...p} labelFormat={(l) => shortDate(String(l))} valueFormat={(v) => yFormat(v)} />}
+          content={(p: any) => <ChartTooltip {...p} labelFormat={(l) => fullDate(String(l))} valueFormat={(v) => yFormat(v)} />}
         />
         {series.map((s) => (
           <Line key={s.key} type="monotone" dataKey={s.key} name={s.label} stroke={s.color} strokeWidth={2}

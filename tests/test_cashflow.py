@@ -72,12 +72,44 @@ def test_fan_covers_horizon_and_bends_down_with_withdrawals():
 
 def test_grid_shapes_and_2nf_split():
     asset_r = mc.simulate_asset_returns(_cal(), n_paths=500, n_steps=60 * 21, seed=1)
-    summary, cash, fan = cf.run_cashflow_grid(asset_r, INITIAL, 0.04, [0.0, 1.0], (0.0, 500.0), 25_000.0)
-    assert len(summary) == 2 * 2 * 5          # weights x modes x horizons
-    assert len(cash) == 2 * 5                 # independent of the allocation
-    assert set(summary["horizon_months"]) == {3, 6, 12, 36, 60}
-    assert not summary.duplicated(["qqq_weight", "monthly_withdrawal", "horizon_months"]).any()
-    assert not fan.duplicated(["qqq_weight", "monthly_withdrawal", "step"]).any()
+    g = cf.run_cashflow_grid(asset_r, INITIAL, 0.04, [0.0, 1.0], (0.0, 500.0), 25_000.0)
+    assert len(g.summary) == 2 * 2 * 5         # weights x modes x horizons
+    assert len(g.cash) == 2 * 5                # independent of the allocation
+    assert set(g.summary["horizon_months"]) == {3, 6, 12, 36, 60}
+    assert not g.summary.duplicated(["qqq_weight", "monthly_withdrawal", "horizon_months"]).any()
+    assert not g.fan.duplicated(["qqq_weight", "monthly_withdrawal", "step"]).any()
+    assert len(g.monthly) == 2 * 2 * 61        # months 0..60
+    assert len(g.bins) == 5 * 2 * cf.HIST_BINS  # edges depend on (horizon, mode), not the allocation
+    assert len(g.hist) == 5 * cf.HIST_BINS * 2 * 2
+
+
+def test_monthly_curves_and_histogram_are_consistent():
+    asset_r = mc.simulate_asset_returns(_cal(), n_paths=800, n_steps=60 * 21, seed=3)
+    g = cf.run_cashflow_grid(asset_r, INITIAL, 0.04, [0.5], (0.0, 1_000.0), 25_000.0)
+    m = g.monthly
+    assert (m[m["month"] == 0][["prob_loss", "prob_below_floor", "prob_depleted"]] == 0).all().all()
+    for _, c in m.groupby("monthly_withdrawal"):
+        assert c["prob_below_floor"].is_monotonic_increasing    # "ever below" can only grow
+        assert c["prob_depleted"].is_monotonic_increasing       # $0 is absorbing
+    # The month-12 curve point equals the 1Y horizon metric
+    one_y = g.summary[(g.summary["horizon_months"] == 12) & (g.summary["monthly_withdrawal"] == 1_000.0)]
+    curve = m[(m["month"] == 12) & (m["monthly_withdrawal"] == 1_000.0)]
+    assert curve["prob_loss"].iloc[0] == pytest.approx(one_y["prob_loss"].iloc[0])
+    # Every path lands in exactly one bin, and withdrawals shift the 5Y histogram left
+    counts = g.hist.groupby(["horizon_months", "qqq_weight", "monthly_withdrawal"])["n_paths"].sum()
+    assert (counts == 800).all()
+    h5 = g.hist[g.hist["horizon_months"] == 60].merge(g.bins, on=["horizon_months", "monthly_withdrawal", "bin"])
+    h5["mid"] = (h5["bin_lo"] + h5["bin_hi"]) / 2
+    mean_bin = h5.groupby("monthly_withdrawal").apply(lambda d: np.average(d["mid"], weights=d["n_paths"]))
+    assert mean_bin[1_000.0] < mean_bin[0.0] - 20_000
+
+
+def test_plan_sustainability_flags_withdrawals_tbills_cannot_fund():
+    asset_r = mc.simulate_asset_returns(_cal(), n_paths=200, n_steps=60 * 21, seed=4)
+    cash = cf.run_cashflow_grid(asset_r, INITIAL, 0.04, [0.0], (0.0, 500.0, 1_000.0), 25_000.0).cash
+    ok = cash.set_index(["monthly_withdrawal", "horizon_months"])["plan_sustainable"]
+    assert ok[(0.0, 60)] and ok[(500.0, 60)]   # $30k out of $50k + interest stays above $25k
+    assert ok[(1_000.0, 12)] and not ok[(1_000.0, 60)]   # $60k out of $50k cannot
 
 
 def test_allocator_holds_more_stock_for_longer_goals():
@@ -85,12 +117,41 @@ def test_allocator_holds_more_stock_for_longer_goals():
     profiles = [(1, "Conservative", 10.0, 0.10), (2, "Moderate", 20.0, 0.20), (3, "Aggressive", 30.0, 0.30)]
     recs = cf.recommend_by_horizon(asset_r, INITIAL, 0.04, (0.0, 1_000.0), 25_000.0, profiles, 0.5)
     assert len(recs) == 2 * 5 * 3
-    for _, g in recs.groupby(["profile_id", "monthly_withdrawal"]):
+    for _, g in recs[recs["monthly_withdrawal"] == 0].groupby("profile_id"):
         ef = g.sort_values("horizon_months")["equity_fraction"].to_numpy()
         assert ef[0] < ef[-1]                                  # 3M goal holds less stock than 5Y
+    # $1,000/mo out of $50k outpaces T-bill interest: a spend-down that the mix can't fix
+    spend_down = recs[(recs["monthly_withdrawal"] == 1_000.0) & (recs["horizon_months"] == 60)]
+    assert spend_down["rationale"].str.contains("Warning").all()
     three_m = recs[(recs["horizon_months"] == 3) & (recs["monthly_withdrawal"] == 0)]
     assert (three_m["equity_fraction"] < 1).all()              # nobody goes all-in for 3 months
     assert (recs["prob_loss"] <= recs["profile_id"].map({1: 0.10, 2: 0.20, 3: 0.30}) + 1e-12).all()
+
+
+def test_allocator_five_year_untouched_matches_headline_rule():
+    """5Y untouched uses the same 1-year VaR limit as monte_carlo.recommend's T-bill sleeve."""
+    cal = _cal()
+    asset_r = mc.simulate_asset_returns(cal, n_paths=4_000, n_steps=60 * 21, seed=5)
+    recs = cf.recommend_by_horizon(asset_r, INITIAL, 0.04, (0.0,), 25_000.0, [(2, "Moderate", 20.0, 0.20)], 0.85)
+    got = recs[recs["horizon_months"] == 60]["equity_fraction"].iloc[0]
+
+    def sim(w, f):
+        return mc.simulate_allocation(asset_r, cal, w, INITIAL, 0.04, detail=False, equity_fraction=f).summary
+
+    want, _ = mc.cash_sleeve(sim, 0.85, 20.0)
+    assert got == pytest.approx(want, abs=1e-9)        # same 1% grid, same 1-year VaR
+
+
+def test_withdrawals_never_get_more_stock_than_leaving_the_money_alone():
+    asset_r = mc.simulate_asset_returns(_cal(), n_paths=4_000, n_steps=60 * 21, seed=6)
+    profiles = [(1, "Conservative", 10.0, 0.10), (2, "Moderate", 20.0, 0.20), (3, "Aggressive", 30.0, 0.30)]
+    recs = cf.recommend_by_horizon(asset_r, INITIAL, 0.04, (0.0, 500.0), 25_000.0, profiles, 0.85)
+    ef = recs.set_index(["profile_id", "horizon_months", "monthly_withdrawal"])["equity_fraction"]
+    for pid, h, _ in ef.index:
+        assert ef[(pid, h, 500.0)] <= ef[(pid, h, 0.0)] + 1e-9
+    five_y = recs[(recs["horizon_months"] == 60) & (recs["monthly_withdrawal"] == 500.0)]
+    assert (five_y["prob_below_floor"] <= five_y["profile_id"].map({1: 0.10, 2: 0.20, 3: 0.30}) + 1e-12).all()
+    assert five_y["rationale"].str.contains("dips under").all()
 
 
 def _cal():

@@ -379,6 +379,8 @@ CREATE TABLE IF NOT EXISTS mc_cashflow_horizon (
     net_cash_in         DOUBLE PRECISION NOT NULL,  -- $50k + contributions so far
     planned_withdrawals DOUBLE PRECISION NOT NULL,  -- cash you meant to take out by then
     tbill_wealth        DOUBLE PRECISION NOT NULL,  -- same plan, 100% T-bills (risk-free benchmark)
+    tbill_balance       DOUBLE PRECISION,           -- balance left in that risk-free plan
+    plan_sustainable    BOOLEAN,                    -- risk-free plan stays above the floor
     PRIMARY KEY (run_id, monthly_withdrawal, horizon_months)
 );
 
@@ -423,6 +425,45 @@ CREATE TABLE IF NOT EXISTS mc_cashflow_fan (
     PRIMARY KEY (run_id, qqq_weight, monthly_withdrawal, step)
 );
 
+-- Month-by-month curves: chance of being underwater (below the cash put in), of having
+-- dipped under the safety floor, and of having run out. Answers "how long could I be
+-- stuck below $50k?" and "how much faster does QQQ drain the account than SPY?".
+CREATE TABLE IF NOT EXISTS mc_cashflow_month (
+    run_id              INT NOT NULL REFERENCES model_run(run_id) ON DELETE CASCADE,
+    qqq_weight          NUMERIC(4, 3) NOT NULL,
+    monthly_withdrawal  NUMERIC(10, 2) NOT NULL REFERENCES cf_mode(monthly_withdrawal),
+    month               SMALLINT NOT NULL,          -- 0 .. 60
+    prob_loss           DOUBLE PRECISION NOT NULL,  -- P(total wealth < net cash in) at this month-end
+    prob_below_floor    DOUBLE PRECISION NOT NULL,  -- P(balance has ever been < floor)
+    prob_depleted       DOUBLE PRECISION NOT NULL,  -- P(balance = $0)
+    PRIMARY KEY (run_id, qqq_weight, monthly_withdrawal, month)
+);
+
+-- Histogram of the account balance at each horizon. Bin edges are shared by every
+-- allocation within a (horizon, cash-flow mode), so they depend on (run, horizon, mode,
+-- bin) but not on the allocation, and live in their own table (2NF).
+CREATE TABLE IF NOT EXISTS mc_horizon_bin (
+    run_id              INT NOT NULL REFERENCES model_run(run_id) ON DELETE CASCADE,
+    horizon_months      SMALLINT NOT NULL REFERENCES cf_horizon(horizon_months),
+    monthly_withdrawal  NUMERIC(10, 2) NOT NULL REFERENCES cf_mode(monthly_withdrawal),
+    bin                 SMALLINT NOT NULL,
+    bin_lo              DOUBLE PRECISION NOT NULL,  -- first bin also holds anything lower
+    bin_hi              DOUBLE PRECISION NOT NULL,  -- last bin also holds anything higher
+    PRIMARY KEY (run_id, horizon_months, monthly_withdrawal, bin)
+);
+
+CREATE TABLE IF NOT EXISTS mc_horizon_hist (
+    run_id              INT NOT NULL,
+    horizon_months      SMALLINT NOT NULL,
+    monthly_withdrawal  NUMERIC(10, 2) NOT NULL,
+    bin                 SMALLINT NOT NULL,
+    qqq_weight          NUMERIC(4, 3) NOT NULL,
+    n_paths             INT NOT NULL,
+    PRIMARY KEY (run_id, horizon_months, monthly_withdrawal, bin, qqq_weight),
+    FOREIGN KEY (run_id, horizon_months, monthly_withdrawal, bin)
+        REFERENCES mc_horizon_bin(run_id, horizon_months, monthly_withdrawal, bin) ON DELETE CASCADE
+);
+
 CREATE TABLE IF NOT EXISTS mc_horizon_recommendation (
     run_id                  INT      NOT NULL REFERENCES model_run(run_id) ON DELETE CASCADE,
     profile_id              SMALLINT NOT NULL REFERENCES risk_profile(profile_id),
@@ -430,6 +471,8 @@ CREATE TABLE IF NOT EXISTS mc_horizon_recommendation (
     horizon_months          SMALLINT NOT NULL REFERENCES cf_horizon(horizon_months),
     recommended_qqq_weight  NUMERIC(4, 3) NOT NULL, -- QQQ share of the equity sleeve
     equity_fraction         NUMERIC(4, 3) NOT NULL, -- rest in T-bills
+    binding_check           TEXT,                   -- limit that stops more stock (NULL = 100% stock)
+    bad_year_loss_pct       DOUBLE PRECISION,       -- 1-in-20 loss over min(horizon, 1 year), % of $50k
     rationale               TEXT NOT NULL,
     value_p05               DOUBLE PRECISION,
     value_p50               DOUBLE PRECISION,
@@ -556,6 +599,11 @@ ALTER TABLE risk_profile ADD COLUMN IF NOT EXISTS max_prob_loss NUMERIC(4, 3);
 UPDATE risk_profile SET max_prob_loss = CASE name
         WHEN 'Conservative' THEN 0.10 WHEN 'Moderate' THEN 0.20 WHEN 'Aggressive' THEN 0.30 END
 WHERE max_prob_loss IS NULL;
+
+ALTER TABLE mc_cashflow_horizon ADD COLUMN IF NOT EXISTS tbill_balance DOUBLE PRECISION;
+ALTER TABLE mc_cashflow_horizon ADD COLUMN IF NOT EXISTS plan_sustainable BOOLEAN;
+ALTER TABLE mc_horizon_recommendation ADD COLUMN IF NOT EXISTS binding_check TEXT;
+ALTER TABLE mc_horizon_recommendation ADD COLUMN IF NOT EXISTS bad_year_loss_pct DOUBLE PRECISION;
 
 INSERT INTO cf_horizon (horizon_months, label, trading_days) VALUES
     (3, '3M', 63), (6, '6M', 126), (12, '1Y', 252), (36, '3Y', 756), (60, '5Y', 1260)

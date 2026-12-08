@@ -1,21 +1,151 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { api, Row } from "../api";
-import { useApi } from "../hooks";
+import { useApi, useDebounced } from "../hooks";
 import { Colors } from "../theme";
-import { money, num, pct } from "../format";
+import { money, num, pct, signedMoney } from "../format";
+import { FLOOR, FLOWS, HORIZONS, flowLabel, horizonLong, horizonShort } from "../goals";
 import { AllocationBar } from "../components/AllocationBar";
 import { ChartCard } from "../components/ChartCard";
+import { ChartTooltip } from "../components/ChartTooltip";
+import { DataTable } from "../components/DataTable";
+import { Legend } from "../components/Legend";
+import { Segmented } from "../components/Segmented";
 import { StatTile } from "../components/StatTile";
 import { FanChart, fanLegend } from "./RiskMonteCarlo";
+import { axis, categoryTick } from "../chart";
 
-/** Debounce a value so sliders don't fire a request per pixel. */
-function useDebounced<T>(value: T, ms = 350): T {
-  const [v, setV] = useState(value);
-  useEffect(() => {
-    const t = setTimeout(() => setV(value), ms);
-    return () => clearTimeout(t);
-  }, [value, ms]);
-  return v;
+const PROFILES = ["Conservative", "Moderate", "Aggressive"] as const;
+type Profile = (typeof PROFILES)[number];
+
+/** Goal-based plan: the mix depends on WHEN you need the money and what you take out. */
+function GoalPlanner({ colors }: { colors: Colors }) {
+  const [h, setH] = useState(6);
+  const [wd, setWd] = useState(0);
+  const [profile, setProfile] = useState<Profile>("Moderate");
+  const recs = useApi(api.goalRecs);
+  const rows = recs.data ?? [];
+  const find = (hm: number) => rows.find((r) => r.risk_profile === profile && r.horizon_months === hm && r.monthly_withdrawal === wd);
+  const plan = find(h);
+  const byHorizon = HORIZONS.map((x) => {
+    const r = find(x.value);
+    return { label: x.label, QQQ: r?.qqq_weight, SPY: r?.spy_weight, "T-bills": r?.tbill_weight, stock: r?.equity_fraction };
+  });
+  const short = find(3), long = find(60);
+  const sleeves = [
+    { key: "QQQ", color: colors.qqq }, { key: "SPY", color: colors.spy }, { key: "T-bills", color: colors.cash },
+  ];
+  const badCase = plan ? plan.net_cash_in - plan.wealth_p05 : 0;
+  const compare: Row[] = plan ? [
+    { name: "This plan", loss: plan.prob_loss, bad: badCase, mine: true },
+    { name: "All SPY", loss: plan.all_spy_prob_loss, bad: plan.all_spy_bad_case_loss },
+    { name: "All QQQ", loss: plan.all_qqq_prob_loss, bad: plan.all_qqq_bad_case_loss },
+    { name: "All T-bills", loss: 0, bad: 0 },
+  ] : [];
+
+  return (
+    <>
+      <div>
+        <h2 className="section-title">Plan by goal</h2>
+        <p className="section-sub">
+          The right mix depends on when you need the money and whether you take some out each month. For each risk profile we
+          hold as much stock (in the 90% QQQ / 10% SPY growth mix) as keeps two numbers inside the profile's limits: the chance
+          of ending below what you put in, and the 1-in-20 loss in a bad first year. Whatever isn't in stock sits in T-bills.
+        </p>
+      </div>
+      <div className="filters">
+        <div className="filter-group">
+          <span className="filter-label">Need the money in</span>
+          <Segmented label="Goal horizon" value={h} onChange={setH} options={HORIZONS.map((x) => ({ value: x.value, label: x.label }))} />
+        </div>
+        <div className="filter-group">
+          <span className="filter-label">Each month</span>
+          <Segmented label="Monthly cash flow" value={wd} onChange={setWd} options={FLOWS.map((x) => ({ value: x.value, label: x.label }))} />
+        </div>
+        <div className="filter-group">
+          <span className="filter-label">Risk profile</span>
+          <Segmented label="Risk profile" value={profile} onChange={setProfile} options={PROFILES.map((p) => ({ value: p, label: p }))} />
+        </div>
+      </div>
+
+      {recs.error && <section className="card down">Goal plans unavailable: {recs.error}</section>}
+      {plan && (
+        <section className={`card ${recs.loading ? "loading" : ""}`}>
+          <div className="grid grid-2" style={{ alignItems: "center" }}>
+            <div className="stack" style={{ gap: 12 }}>
+              <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+                <span className="badge">{profile} · {horizonLong(h)} · {flowLabel(wd).toLowerCase()}</span>
+                {!plan.plan_sustainable && <span className="badge warn">Withdrawals outpace T-bill interest</span>}
+                {plan.binding_check && <span className="badge">Limited by: {plan.binding_check}</span>}
+              </div>
+              <AllocationBar qqq={plan.qqq_weight} spy={plan.spy_weight} tbill={plan.tbill_weight} colors={colors} />
+              <p className="callout" style={{ margin: 0 }}>{plan.rationale}</p>
+            </div>
+            <div className="grid grid-2">
+              <StatTile label="Chance of a loss by then" value={pct(plan.prob_loss, 0)} note={`${profile} limit ${pct(plan.max_prob_loss, 0)}`} />
+              <StatTile label="1-in-20 bad case" value={money(plan.wealth_p05)}
+                        note={badCase > 0 ? `${money(badCase)} less than you put in` : "Still ahead of what you put in"} />
+              <StatTile label="Typical outcome (median)" value={money(plan.wealth_p50)}
+                        note={`${signedMoney(plan.wealth_p50 - plan.tbill_wealth)} vs all T-bills (${money(plan.tbill_wealth)})`} />
+              {wd > 0 ? (
+                <StatTile label={`Dips under ${money(FLOOR)}`} value={pct(plan.prob_below_floor, 0)}
+                          note={`Runs out by month ${h}: ${pct(plan.prob_depleted, plan.prob_depleted < 0.01 ? 1 : 0)}`} />
+              ) : h > 12 ? (
+                <StatTile label="Bad first year (1-in-20 loss)" value={`${num(plan.bad_year_loss_pct, 1)}%`}
+                          note={`${profile} limit ${plan.max_loss_pct}% of $50,000`} />
+              ) : (
+                <StatTile label="All-in QQQ instead" value={`${pct(plan.all_qqq_prob_loss, 0)} chance of a loss`}
+                          note={`1-in-20 bad case: ${money(plan.all_qqq_bad_case_loss)} lost`} />
+              )}
+            </div>
+          </div>
+        </section>
+      )}
+
+      <div className="grid grid-2">
+        <ChartCard title={`${profile}: how the plan changes with your goal date`}
+                   subtitle={short && long ? `${flowLabel(wd)} · ${pct(short.equity_fraction, 0)} in stock for a 3-month goal, ${pct(long.equity_fraction, 0)} for 5 years` : flowLabel(wd)}
+                   legend={<Legend items={sleeves.map((x) => ({ label: x.key, color: x.color, shape: "box" }))} />}
+                   loading={recs.loading}
+                   table={{ rows: byHorizon, columns: [
+                     { key: "label", label: "Goal" }, { key: "QQQ", label: "QQQ", format: (v) => pct(v, 0) },
+                     { key: "SPY", label: "SPY", format: (v) => pct(v, 0) }, { key: "T-bills", label: "T-bills", format: (v) => pct(v, 0) }] }}>
+          <ResponsiveContainer width="100%" height={260}>
+            <BarChart data={byHorizon} barCategoryGap="30%" margin={{ top: 8, right: 12, bottom: 0, left: 4 }}>
+              <CartesianGrid vertical={false} stroke={colors.grid} />
+              <XAxis dataKey="label" axisLine={{ stroke: colors.axis }} tickLine={false} tick={categoryTick(horizonShort(h), colors)} />
+              <YAxis domain={[0, 1]} ticks={[0, 0.25, 0.5, 0.75, 1]} tickFormatter={(v) => pct(v, 0)} axisLine={false} width={48} {...axis(colors)} />
+              <Tooltip cursor={{ fill: colors["surface-2"] }}
+                       content={(p: any) => <ChartTooltip {...p} labelFormat={(l) => `${l} goal`} valueFormat={(v) => pct(v, 0)} />} />
+              {sleeves.map((x) => (
+                <Bar key={x.key} dataKey={x.key} name={x.key} stackId="mix" fill={x.color} stroke={colors.surface} strokeWidth={2}
+                     maxBarSize={24} isAnimationActive={false} />
+              ))}
+            </BarChart>
+          </ResponsiveContainer>
+        </ChartCard>
+        <section className={`card ${recs.loading ? "loading" : ""}`}>
+          <div className="card-head">
+            <div>
+              <h3 className="card-title">Compared with going all-in</h3>
+              <p className="card-sub">{horizonShort(h)} goal, {flowLabel(wd).toLowerCase()}. Same 10,000 simulated markets for every row.</p>
+            </div>
+          </div>
+          <DataTable rows={compare} highlight={(r) => !!r.mine} columns={[
+            { key: "name", label: "" },
+            { key: "loss", label: "Chance of a loss", format: (v) => pct(v, 0) },
+            { key: "bad", label: "1-in-20 bad case", format: (v) => (v > 0 ? `${money(v)} lost` : "No loss") },
+          ]} />
+          {plan && plan.all_qqq_prob_loss > plan.prob_loss + 0.05 && (
+            <p className="small muted" style={{ margin: "10px 0 0" }}>
+              Going 100% QQQ for this goal raises the chance of a loss from {pct(plan.prob_loss, 0)} to {pct(plan.all_qqq_prob_loss, 0)}
+              {" "}and the 1-in-20 loss from {money(Math.max(badCase, 0))} to {money(plan.all_qqq_bad_case_loss)}.
+            </p>
+          )}
+        </section>
+      </div>
+    </>
+  );
 }
 
 const SCENARIOS = [
@@ -54,11 +184,13 @@ export function Allocator({ colors }: { colors: Colors }) {
 
   return (
     <div className="stack">
-      <div>
-        <h2 className="section-title">Allocator</h2>
+      <GoalPlanner colors={colors} />
+
+      <div className="section-break">
+        <h2 className="section-title">Untouched for 5 years: set your own bad-year limit</h2>
         <p className="section-sub">
-          Tell us the biggest one-year loss you could live with in a bad year (a 1-in-20 event). We find the SPY/QQQ mix with the
-          best Sharpe ratio inside that limit, adding T-bills only if no all-stock mix fits.
+          The headline plan. Tell us the biggest one-year loss you could live with in a bad year (a 1-in-20 event). We find the
+          SPY/QQQ mix with the best Sharpe ratio inside that limit, adding T-bills only if no all-stock mix fits.
         </p>
       </div>
 
