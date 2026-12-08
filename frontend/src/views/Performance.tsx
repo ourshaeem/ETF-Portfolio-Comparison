@@ -3,6 +3,7 @@ import { api, Row } from "../api";
 import { useApi } from "../hooks";
 import { Colors, SYMBOL_TOKEN } from "../theme";
 import { moneyCompact, num, pct } from "../format";
+import { HoldingWindows, Underwater } from "./History";
 import { ChartCard } from "../components/ChartCard";
 import { DataTable } from "../components/DataTable";
 import { Legend } from "../components/Legend";
@@ -11,19 +12,21 @@ import { TimeLineChart } from "../components/TimeLineChart";
 
 const ALL = ["SPY", "QQQ", "DIA", "IWM", "VTI"];
 const PERIODS = [
-  { value: "1Y", label: "1Y", years: 1 },
-  { value: "3Y", label: "3Y", years: 3 },
-  { value: "5Y", label: "5Y", years: 5 },
-  { value: "10Y", label: "10Y", years: 10 },
-  { value: "MAX", label: "Since 1999", years: 0 },
+  { value: "3M", label: "3M", months: 3 },
+  { value: "6M", label: "6M", months: 6 },
+  { value: "1Y", label: "1Y", months: 12 },
+  { value: "3Y", label: "3Y", months: 36 },
+  { value: "5Y", label: "5Y", months: 60 },
+  { value: "10Y", label: "10Y", months: 120 },
+  { value: "MAX", label: "Since 1999", months: 0 },
 ] as const;
 type Period = (typeof PERIODS)[number]["value"];
 
 function startFor(period: Period): string | undefined {
   const p = PERIODS.find((x) => x.value === period)!;
-  if (!p.years) return undefined;
+  if (!p.months) return undefined;
   const d = new Date();
-  d.setFullYear(d.getFullYear() - p.years);
+  d.setMonth(d.getMonth() - p.months);
   return d.toISOString().slice(0, 10);
 }
 
@@ -144,6 +147,9 @@ export function Performance({ colors }: { colors: Colors }) {
           />
         </section>
       </div>
+
+      <HoldingWindows colors={colors} />
+      <Underwater colors={colors} />
     </div>
   );
 }

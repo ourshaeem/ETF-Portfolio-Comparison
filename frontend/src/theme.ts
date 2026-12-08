@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 // theme changes (OS preference or the in-app toggle).
 const TOKENS = [
   "surface", "surface-2", "ink", "ink-2", "muted", "grid", "axis", "accent",
-  "spy", "qqq", "dia", "iwm", "vti", "strat-a", "strat-b", "cash", "good-text", "bad-text",
+  "spy", "qqq", "dia", "iwm", "vti", "strat-a", "strat-b", "cash", "mix", "good-text", "bad-text",
 ] as const;
 export type Colors = Record<(typeof TOKENS)[number], string>;
 

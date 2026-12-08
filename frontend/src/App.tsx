@@ -5,6 +5,7 @@ import { useColors } from "./theme";
 import { LiveTicker } from "./components/LiveTicker";
 import { Overview } from "./views/Overview";
 import { Performance } from "./views/Performance";
+import { Simulator } from "./views/Simulator";
 import { RiskMonteCarlo } from "./views/RiskMonteCarlo";
 import { ABTest } from "./views/ABTest";
 import { Allocator } from "./views/Allocator";
@@ -12,6 +13,7 @@ import { Analyst } from "./views/Analyst";
 
 const TABS = [
   { id: "overview", label: "Overview" },
+  { id: "simulator", label: "Investor simulator" },
   { id: "performance", label: "Performance" },
   { id: "risk", label: "Risk & Monte Carlo" },
   { id: "ab", label: "A/B test" },
@@ -21,7 +23,7 @@ const TABS = [
 type Tab = (typeof TABS)[number]["id"];
 
 function readTab(): Tab {
-  const h = location.hash.slice(1);
+  const h = location.hash.slice(1).split("?")[0]; // "#simulator?h=3&wd=0" deep links carry settings
   return (TABS.find((t) => t.id === h)?.id ?? "overview") as Tab;
 }
 
@@ -73,6 +75,7 @@ export default function App() {
       <main>
         {meta.error && <section className="card down">API unreachable: {meta.error}. Is the api service running?</section>}
         {tab === "overview" && <Overview colors={colors} live={live} meta={meta.data} />}
+        {tab === "simulator" && <Simulator colors={colors} />}
         {tab === "performance" && <Performance colors={colors} />}
         {tab === "risk" && <RiskMonteCarlo colors={colors} />}
         {tab === "ab" && <ABTest colors={colors} />}

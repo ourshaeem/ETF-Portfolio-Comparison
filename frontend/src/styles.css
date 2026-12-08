@@ -24,6 +24,8 @@
   --strat-a: #008300; /* slot 6 green  — 60/40 */
   --strat-b: #6250d6; /* slot 7 violet — 50/50 */
   --cash: #898781;  /* T-bills: neutral, cash is "no risk" */
+  --mix: #1baf7a;   /* "your mix" in the simulator: slot 3 (validated with SPY + QQQ, all pairs);
+                       DIA shares the hue but only appears on the Performance tab */
 
   --radius: 12px;
   --shadow: 0 1px 2px rgba(0, 0, 0, 0.04), 0 4px 16px rgba(0, 0, 0, 0.04);
@@ -50,6 +52,7 @@
     --iwm: #c98500;
     --vti: #d55181;
     --strat-b: #9085e9;
+    --mix: #199e70;
     --shadow: none;
   }
 }
@@ -72,6 +75,7 @@
   --iwm: #c98500;
   --vti: #d55181;
   --strat-b: #9085e9;
+  --mix: #199e70;
   --shadow: none;
 }
 
@@ -145,6 +149,7 @@ a { color: var(--accent); }
 .segmented button {
   border: 0; background: none; padding: 5px 12px; border-radius: 7px; cursor: pointer; color: var(--ink-2);
 }
+.segmented button { white-space: nowrap; }
 .segmented button[aria-pressed="true"] { background: var(--surface); color: var(--ink); box-shadow: var(--shadow); font-weight: 550; }
 .chip {
   display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--border); background: var(--surface);
@@ -208,6 +213,20 @@ tr.highlight td { background: var(--surface-2); font-weight: 550; }
 .badge { align-self: flex-start; display: inline-flex; align-items: center; gap: 4px; padding: 1px 8px; border-radius: 999px; font-size: 12px; font-weight: 550; background: var(--surface-2); color: var(--ink-2); }
 .badge.good { color: var(--good-text); }
 .badge.bad { color: var(--bad-text); }
+.badge.warn::before { content: "⚠"; }
+.badge.warn { color: var(--bad-text); }
+
+/* The four investor questions (Overview) */
+.questions { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+@media (max-width: 1100px) { .questions { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 640px) { .questions { grid-template-columns: minmax(0, 1fr); } }
+.question { display: flex; flex-direction: column; gap: 6px; }
+.question h3 { margin: 0; font-size: 14px; font-weight: 600; color: var(--ink-2); }
+.question .answer { font-size: 28px; font-weight: 650; letter-spacing: -0.01em; line-height: 1.15; }
+.question p { margin: 0; color: var(--ink-2); font-size: 13px; }
+.question a { margin-top: auto; padding-top: 6px; font-size: 13px; text-decoration: none; }
+.question a:hover { text-decoration: underline; }
+.section-break { border-top: 1px solid var(--grid); padding-top: 8px; margin-top: 8px; }
 .findings { margin: 0; padding-left: 18px; display: grid; gap: 8px; }
 .muted { color: var(--muted); }
 .small { font-size: 12px; }
