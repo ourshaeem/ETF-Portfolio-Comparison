@@ -12,6 +12,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 export const api = {
+  dataQuality: () => request<{ run: Row | null; assets: Row[]; checks: Row[] }>("/api/data-quality"),
   meta: () => request<Row>("/api/meta"),
   growth: (symbols: string[], start?: string) =>
     request<Row[]>(`/api/history/growth?symbols=${symbols.join(",")}${start ? `&start=${start}` : ""}`),

@@ -59,6 +59,11 @@ def meta() -> dict:
     return {**queries.run_info(), "assets": queries.assets(), "ai_enabled": bool(settings.anthropic_api_key)}
 
 
+@app.get("/api/data-quality")
+def data_quality() -> dict:
+    return queries.data_quality_report()
+
+
 # ---------------------------------------------------------------- history --
 @app.get("/api/history/growth")
 def growth(symbols: str = "SPY,QQQ", start: str | None = None) -> list[dict]:

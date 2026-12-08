@@ -6,6 +6,7 @@ import { money, months, num, pct, pValue, shortDate, signedPct } from "../format
 import { AllocationBar } from "../components/AllocationBar";
 import { Segmented } from "../components/Segmented";
 import { StatTile } from "../components/StatTile";
+import { DataQualityReport } from "../components/DataQualityReport";
 
 const PROFILES = ["Conservative", "Moderate", "Aggressive"] as const;
 
@@ -40,6 +41,7 @@ export function Overview({ colors, live, meta }: { colors: Colors; live: LiveSta
       </div>
 
       <FourQuestions sim={sim.data} windows={windows.data} recovery={recovery.data} drain={drain.data} />
+      <DataQualityReport />
 
       <div className="section-break">
         <h2 className="section-title">The 5-year plan, money left untouched</h2>
