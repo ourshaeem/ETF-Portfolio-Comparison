@@ -102,7 +102,15 @@ docker compose up -d db       # just Postgres
 make api-dev                  # FastAPI on :8000 with reload
 make web-dev                  # Vite on :5173, proxies /api and /ws to :8000
 make test                     # 25 unit tests
+cd frontend && npm test       # simulator request and interaction tests
 ```
+
+The Investor simulator reuses completed responses for up to 60 seconds when you
+revisit settings or reopen the tab (at most 128 cached responses). Cached settings
+display immediately; new slider selections wait 120 ms to combine rapid changes.
+Outdated requests are cancelled, and results from a previous selection are hidden
+until the selected charts arrive. A status message shows updates and offers a retry
+if a request fails or the initial pipeline has not produced results yet.
 
 The EDA notebook is [notebooks/01_eda.ipynb](notebooks/01_eda.ipynb). It reads from Postgres, so run
 the pipeline first.
