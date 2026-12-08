@@ -117,6 +117,37 @@ CREATE TABLE IF NOT EXISTS live_quote (
     PRIMARY KEY (asset_id, quote_ts)
 );
 
+-- Quality snapshots preserve failed downloads even when no price rows are loaded.
+CREATE TABLE IF NOT EXISTS data_quality_run (
+    quality_run_id BIGSERIAL PRIMARY KEY,
+    checked_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    phase TEXT NOT NULL CHECK (phase IN ('download', 'model_input')),
+    expected_date DATE NOT NULL,
+    status TEXT NOT NULL CHECK (status IN ('passed', 'warning', 'failed'))
+);
+CREATE TABLE IF NOT EXISTS data_quality_asset (
+    quality_run_id BIGINT NOT NULL REFERENCES data_quality_run ON DELETE CASCADE,
+    symbol TEXT NOT NULL,
+    scope TEXT NOT NULL CHECK (scope IN ('download', 'stored')),
+    row_count INT NOT NULL,
+    latest_date DATE,
+    coverage_start DATE,
+    status TEXT NOT NULL CHECK (status IN ('passed', 'warning', 'failed')),
+    PRIMARY KEY (quality_run_id, symbol, scope)
+);
+CREATE TABLE IF NOT EXISTS data_quality_check (
+    quality_run_id BIGINT NOT NULL,
+    symbol TEXT NOT NULL,
+    scope TEXT NOT NULL,
+    check_name TEXT NOT NULL,
+    status TEXT NOT NULL CHECK (status IN ('passed', 'warning', 'failed')),
+    issue_count INT NOT NULL,
+    message TEXT NOT NULL,
+    PRIMARY KEY (quality_run_id, symbol, scope, check_name),
+    FOREIGN KEY (quality_run_id, symbol, scope)
+        REFERENCES data_quality_asset ON DELETE CASCADE
+);
+
 -- --------------------------------------------------------- derived features --
 CREATE TABLE IF NOT EXISTS asset_feature_daily (
     asset_id                INT  NOT NULL REFERENCES asset(asset_id) ON DELETE CASCADE,
