@@ -118,22 +118,28 @@ To scan existing prices without downloading data or recalculating models:
 docker compose exec pipeline python -m etf_pipeline run --steps quality
 ```
 
-- Downloads are checked **before cleaning or upserting**, so duplicates and invalid
-  values cannot silently disappear. Failed downloads are rejected and recorded.
-- Empty data, invalid/future dates, duplicate dates, nonpositive/nonfinite prices,
-  inconsistent OHLC ranges, invalid volume and ETF rows outside the trading calendar
-  block new model runs. A failed current download also blocks the run even if old
-  database rows remain valid. Existing successful model results are retained.
-- Missing/stale sessions, adjusted daily moves above 20%, unadjusted fallback
-  prices and index observations outside the equity calendar are review warnings.
-  Large market moves are never automatically removed.
-- NYSE sessions account for holidays, exceptional closures and early closes. The
-  latest expected session is one hour after its actual close. Incomplete daily
-  bars are excluded from loading and model inputs.
-- Coverage starts at the later of `HISTORY_START` and reported fund inception. If
-  inception is unknown, coverage starts at the first observed row and a warning
-  discloses that earlier gaps cannot be checked. All configured ETFs are assumed
-  to follow the US equity session calendar. Treasury yields are outside this report.
+- Downloads are audited **before cleaning or upserting**. Blank, invalid, future,
+  off-calendar ETF and duplicate rows are reported, then excluded or deduplicated;
+  only valid rows are loaded. A core download with no usable data still blocks.
+- Optional ticker download outages and absent optional assets are warnings, so
+  SPY/QQQ models can continue using validated stored inputs. Core download failures
+  still block, even when older stored data is available.
+- Invalid stored bars in the latest **21 completed sessions**, unparseable stored
+  dates, and unusable core inputs block new runs. Older invalid bars are warnings
+  and are excluded from model reads, not silently used or repaired. Missing-session
+  checks use usable bars, so exclusions remain visible. Existing model results remain.
+- Missing/stale sessions and unadjusted fallback prices are review warnings. The
+  20% adjusted-move check applies only to ETFs, not volatility indices such as VIX.
+  Large valid market moves are retained; index calendar differences remain warnings.
+- NYSE sessions account for holidays, exceptional closures and early closes. One
+  window is computed per pipeline run and shared by extraction, the audit, price/
+  rate readers and A/B queries. The latest expected session is one hour after its
+  actual close. Incomplete bars are excluded from loading and model inputs.
+- Downloads and stored model reads are trimmed to `HISTORY_START` before validation,
+  including Alpha Vantage full-history responses. Coverage starts at the later of
+  that date and fund inception. Unknown inception produces a coverage warning.
+  Configured symbols are deduplicated, preserving order. All ETFs are assumed to
+  follow the US equity calendar; Treasury yield quality is outside this report.
 - Partial model/transform reruns automatically run the quality gate first. Audits
   retain the latest 50 snapshots in three normalized PostgreSQL tables.
 

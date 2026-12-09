@@ -50,7 +50,7 @@ def _load_profile(conn, prof: yfc.FundProfile, is_core: bool) -> int:
 
 
 def extract_asset(symbol: str, s: Settings, window: dq.MarketWindow | None = None) -> dq.AssetReport:
-    window = window or dq.market_window(s.history_start)
+    window = window or dq.current_window(s.history_start)
     is_index = symbol.startswith("^")
     is_core = symbol in s.core_symbols
 
@@ -87,7 +87,7 @@ def extract_asset(symbol: str, s: Settings, window: dq.MarketWindow | None = Non
             db.log_ingestion(conn, f"prices:{symbol}", 0, "error", source, "Download rejected by data quality checks")
         log.error("Rejected invalid download for %s", symbol)
         return report
-    px = transform.clean_prices(dq.completed_prices(px, window))
+    px = transform.clean_prices(dq.usable_prices(px, symbol, window, s.history_start))
     with db.transaction() as conn:
         aid = _load_profile(conn, prof, is_core)
         rows = px[["trade_date", "open", "high", "low", "close", "adj_close", "volume"]].assign(
@@ -124,7 +124,7 @@ def extract_risk_free(s: Settings) -> None:
 
 
 def run_extract(s: Settings) -> list[dq.AssetReport]:
-    window = dq.market_window(s.history_start)
+    window = dq.current_window(s.history_start)
     reports = []
     for symbol in s.all_symbols:
         try:
@@ -133,6 +133,7 @@ def run_extract(s: Settings) -> list[dq.AssetReport]:
             log.exception("Extract failed for %s", symbol)
             reports.append(dq.unavailable(symbol, "download", f"Extraction failed ({type(exc).__name__}); inspect pipeline logs."))
         time.sleep(0.5)  # be polite to Yahoo
+    reports = [quality_service.optional_failure(report, s) for report in reports]
     quality_service.save_report(reports, window, "download")
     extract_risk_free(s)
     return reports
@@ -140,20 +141,29 @@ def run_extract(s: Settings) -> list[dq.AssetReport]:
 
 # ================================================================== TRANSFORM ==
 def load_prices() -> pd.DataFrame:
-    return db.read_sql(
+    s = get_settings()
+    window = dq.current_window(s.history_start)
+    frame = db.read_sql(
         """
-        SELECT a.symbol, a.asset_class, p.trade_date, p.close::float AS close, p.adj_close::float AS adj_close
+        SELECT a.symbol, a.asset_class, p.trade_date, p.open::float AS open, p.high::float AS high,
+               p.low::float AS low, p.close::float AS close, p.adj_close::float AS adj_close, p.volume
         FROM price_daily p JOIN asset a USING (asset_id)
-        WHERE p.trade_date <= :completed
+        WHERE p.trade_date <= :completed AND p.trade_date >= :start
         ORDER BY a.symbol, p.trade_date
         """,
-        params={"completed": dq.market_window(get_settings().history_start).expected_date},
+        params={"completed": window.expected_date, "start": s.history_start},
         parse_dates=["trade_date"],
     )
+    if frame.empty:
+        return frame
+    return pd.concat([dq.usable_prices(group, symbol, window, s.history_start)
+                      for symbol, group in frame.groupby("symbol")], ignore_index=True)
 
 
 def load_rf(index: pd.DatetimeIndex) -> pd.Series:
-    rates = db.read_sql("SELECT rate_date, annual_rate::float AS annual_rate FROM risk_free_rate ORDER BY rate_date")
+    rates = db.read_sql("SELECT rate_date, annual_rate::float AS annual_rate FROM risk_free_rate "
+                        "WHERE rate_date <= :completed ORDER BY rate_date",
+                        {"completed": dq.current_window(get_settings().history_start).expected_date})
     return transform.daily_risk_free(rates, index)
 
 
@@ -217,7 +227,7 @@ def run_transform(s: Settings) -> None:
 def current_risk_free() -> float:
     return float(db.read_sql(
         "SELECT annual_rate::float AS r FROM risk_free_rate WHERE rate_date <= :completed ORDER BY rate_date DESC LIMIT 1",
-        {"completed": dq.market_window(get_settings().history_start).expected_date})["r"].iloc[0])
+        {"completed": dq.current_window(get_settings().history_start).expected_date})["r"].iloc[0])
 
 
 def calibration_returns(wide: pd.DataFrame, years: int) -> pd.DataFrame:
@@ -412,8 +422,8 @@ def run_ab(s: Settings) -> int:
             """SELECT p.code, p.portfolio_id, d.trade_date, d.daily_return
                FROM portfolio_daily d JOIN portfolio p USING (portfolio_id)
                WHERE p.code IN ('SPY_60_QQQ_40', 'SPY_50_QQQ_50') AND d.daily_return IS NOT NULL
-                 AND d.trade_date <= :completed""",
-            params={"completed": dq.market_window(s.history_start).expected_date},
+                 AND d.trade_date <= :completed AND d.trade_date >= :start""",
+            params={"completed": dq.current_window(s.history_start).expected_date, "start": s.history_start},
             parse_dates=["trade_date"],
         )
         wide = pdaily.pivot(index="trade_date", columns="code", values="daily_return").dropna()
@@ -503,14 +513,15 @@ def run(steps: list[str] | None = None) -> None:
         selected = [name for name in selected if name != "quality"]
         selected.insert(next(i for i, name in enumerate(selected) if name in derived), "quality")
     downloads = None
-    for name in selected:
-        t0 = time.monotonic()
-        log.info("=== %s ===", name)
-        if name == "extract":
-            downloads = STEPS[name](s)
-        elif name == "quality":
-            STEPS[name](s, downloads)
-        else:
-            STEPS[name](s)
-        log.info("=== %s done in %.1fs ===", name, time.monotonic() - t0)
+    with dq.use_window(dq.market_window(s.history_start)):
+        for name in selected:
+            t0 = time.monotonic()
+            log.info("=== %s ===", name)
+            if name == "extract":
+                downloads = STEPS[name](s)
+            elif name == "quality":
+                STEPS[name](s, downloads)
+            else:
+                STEPS[name](s)
+            log.info("=== %s done in %.1fs ===", name, time.monotonic() - t0)
     db.prune_runs(s.keep_runs)
