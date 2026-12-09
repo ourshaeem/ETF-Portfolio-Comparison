@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import logging
+from dataclasses import replace
 
 import pandas as pd
 from sqlalchemy import text
@@ -14,6 +15,20 @@ log = logging.getLogger(__name__)
 
 class DataQualityError(RuntimeError):
     """A persisted quality report contains blocking input errors."""
+
+
+def optional_failure(report: dq.AssetReport, s: Settings) -> dq.AssetReport:
+    """Optional download outages/absent assets should not stop core models.
+
+    Existing stored input defects still go through the stored quality gate.
+    Preserve the original report; download and model-input snapshots are separate.
+    """
+    optional = report.symbol not in s.core_symbols
+    if optional and (report.scope == "download" or report.row_count == 0):
+        return replace(report, checks=[replace(c, status="warning",
+            message=c.message + " Optional asset; continuing with validated stored inputs where available.")
+            if c.status == "failed" else c for c in report.checks])
+    return report
 
 
 def save_report(reports: list[dq.AssetReport], window: dq.MarketWindow, phase: str) -> int:
@@ -49,16 +64,16 @@ def run_quality(s: Settings, downloads: list[dq.AssetReport] | None = None) -> i
            ORDER BY a.symbol, p.trade_date""", parse_dates=["trade_date"])
     assets = db.read_sql("SELECT symbol, inception_date FROM asset")
     inception = dict(zip(assets.symbol, assets.inception_date))
-    start = min(pd.Timestamp(s.history_start), prices.trade_date.min()) if not prices.empty else pd.Timestamp(s.history_start)
-    window = dq.market_window(str(start.date()))
-    reports = list(downloads or [])
+    window = dq.current_window(s.history_start)
+    reports = [optional_failure(report, s) for report in downloads or []]
     for symbol in s.all_symbols:
         frame = prices.loc[prices.symbol == symbol]
         launched = inception.get(symbol)
         if pd.isna(launched):
             launched = None
-        reports.append(dq.audit_prices(frame, symbol, "stored", window, s.history_start,
-            inception=launched, source=",".join(sorted(frame.source.unique()))))
+        report = dq.audit_prices(frame, symbol, "stored", window, s.history_start,
+            inception=launched, source=",".join(sorted(frame.source.unique())))
+        reports.append(optional_failure(report, s))
     run_id = save_report(reports, window, "model_input")
     failures = [r for r in reports if r.status == "failed"]
     if failures:

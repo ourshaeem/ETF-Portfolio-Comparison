@@ -76,11 +76,11 @@ class Settings:
 
     @property
     def price_symbols(self) -> tuple[str, ...]:
-        return self.core_symbols + tuple(s for s in self.extra_symbols if s not in self.core_symbols)
+        return tuple(dict.fromkeys((*self.core_symbols, *self.extra_symbols)))
 
     @property
     def all_symbols(self) -> tuple[str, ...]:
-        return self.price_symbols + self.index_symbols
+        return tuple(dict.fromkeys((*self.price_symbols, *self.index_symbols)))
 
 
 @lru_cache

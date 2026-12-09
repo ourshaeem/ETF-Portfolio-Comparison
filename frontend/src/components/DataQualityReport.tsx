@@ -58,7 +58,7 @@ export function DataQualityReport() {
             ))}</ul>
           </details>}
           <p className="small muted">
-            Invalid inputs block new model runs. Missing or stale sessions and large price moves are warnings for review.
+            Unusable core data and invalid recent stored rows block new runs. Recoverable download defects and older invalid bars are reported and excluded from model inputs. Optional outages, missing or stale sessions, and large ETF moves are warnings for review.
             Holidays and incomplete sessions are excluded; the latest session is expected one hour after its actual close.
             Saved model results can predate this report. Refresh reloads the saved report; it does not run new checks.
           </p>

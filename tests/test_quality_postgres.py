@@ -72,3 +72,39 @@ def test_current_download_failure_is_saved_even_with_valid_stored_data(database,
         quality_service.run_quality(s, [bad_download])
     report = queries.data_quality_report()
     assert {a["scope"]: a["status"] for a in report["assets"]} == {"download": "failed", "stored": "passed"}
+
+
+def test_optional_outages_do_not_block_core_models(database, monkeypatch):
+    db.ensure_schema()
+    saved = window()
+    monkeypatch.setattr(dq, "market_window", lambda *_: saved)
+    s = Settings(history_start="2024-07-01", core_symbols=("SPY",), extra_symbols=("DIA", "DIA"), index_symbols=("^VIX",))
+    with db.transaction() as conn:
+        aid = db.upsert_asset(conn, "SPY", inception_date=date(1993, 1, 22))
+        db.upsert_df(conn, "price_daily", prices().assign(asset_id=aid, source_id=db.source_id(conn, "yfinance")), ["asset_id", "trade_date"])
+    quality_service.run_quality(s, [dq.unavailable("DIA", "download", "Rate limited"), dq.unavailable("^VIX", "download", "Rate limited")])
+    report = queries.data_quality_report()
+    assert report["run"]["status"] == "warning"
+    assert not any(c["status"] == "failed" for c in report["checks"])
+    assert len(report["assets"]) == 5 # one core stored row, two optional download/stored pairs
+
+
+def test_historical_defects_persist_as_warnings_but_never_reach_models(database, monkeypatch):
+    import pandas as pd
+    from datetime import datetime
+    from etf_pipeline import pipeline
+    db.ensure_schema()
+    saved = dq.market_window("2024-01-01", datetime.fromisoformat("2024-07-08T22:00:00+00:00"))
+    monkeypatch.setattr(dq, "market_window", lambda *_: saved)
+    s = Settings(history_start="2024-01-01", core_symbols=("SPY",), extra_symbols=(), index_symbols=())
+    monkeypatch.setattr(pipeline, "get_settings", lambda: s)
+    frame = pd.concat([prices(("2024-01-02",)), prices()], ignore_index=True)
+    frame.loc[0, "close"] = 0
+    with db.transaction() as conn:
+        aid = db.upsert_asset(conn, "SPY", inception_date=date(1993, 1, 22))
+        db.upsert_df(conn, "price_daily", frame.assign(asset_id=aid, source_id=db.source_id(conn, "yfinance")), ["asset_id", "trade_date"])
+    quality_service.run_quality(s)
+    assert queries.data_quality_report()["run"]["status"] == "warning"
+    loaded = pipeline.load_prices()
+    assert len(loaded) == 5 and (loaded.close > 0).all()
+    assert db.read_sql("SELECT close FROM price_daily WHERE trade_date = '2024-01-02'").iloc[0, 0] == 0
