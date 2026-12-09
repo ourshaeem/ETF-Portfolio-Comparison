@@ -5,13 +5,13 @@ An end-to-end data science pipeline that answers a retail-investor question with
 > **Which split between SPY and QQQ maximises the 5-year Sharpe ratio of a $50,000 portfolio,
 > while keeping the 1-year 95% Value-at-Risk within the investor's risk tolerance?**
 
-**Short answer** (2 Nov 2026 run, full details in
+**Short answer** (7 Dec 2026 run, full details in
 [docs/business_recommendation.md](docs/business_recommendation.md)):
 
-- **Stock portion:** tilt it toward QQQ, between 55% and 85%. 85% QQQ / 15% SPY has the best risk-adjusted return on full history; 55% is the most robust choice across six calibrations.
-- **Size:** set the stock portion by risk tolerance and hold the rest in T-bills. A Moderate investor holds $32.3k QQQ, $5.7k SPY and $12k T-bills.
-- **What matters most:** at equal risk, the SPY:QQQ ratio changes the median outcome by only about $600. The stocks-vs-T-bills decision matters far more.
-- **A/B test:** 60/40 and 50/50 SPY/QQQ are statistically indistinguishable (bootstrap p = 0.89).
+- **Stock portion:** tilt it toward QQQ, between 65% and 90%. 90% QQQ / 10% SPY has the best risk-adjusted return on full history; 65% is the most robust choice across six calibrations.
+- **Size:** set the stock portion by risk tolerance and hold the rest in T-bills. A Moderate investor holds $33.3k QQQ, $3.7k SPY and $13k T-bills.
+- **What matters most:** at equal risk, the SPY:QQQ ratio changes the median outcome by only about $650. The stocks-vs-T-bills decision matters far more.
+- **A/B test:** 60/40 and 50/50 SPY/QQQ are statistically indistinguishable (bootstrap p = 0.88).
 
 ---
 
