@@ -45,6 +45,12 @@ it("uses published study values and updates all results without another request"
   expect(JSON.stringify(root.toJSON())).toContain("too few independent historical periods");
   expect(fetch).toHaveBeenCalledTimes(1);
   expect(fetch.mock.calls[0][0]).toBe("/data/simulator-validation.json");
+  act(() => root.root.findByProps({ "aria-label": "Tested portfolio" }).props.onChange({ target: { value: "0.4" } }));
+  const sixtyForty = fixture.scenarios.find((r) => r.horizon_months === 60 && r.qqq_weight === 0.4)!;
+  expect(chartRows()[1][0].rate).toBe(sixtyForty.mean_predicted_loss);
+  expect(chartRows()[1][1].rate).toBe(sixtyForty.observed_loss_rate);
+  expect(JSON.stringify(root.toJSON())).toContain("60% SPY / 40% QQQ");
+  expect(fetch).toHaveBeenCalledTimes(1);
 });
 
 it("provides a table twin with the same values as the displayed bars", async () => {
@@ -81,7 +87,7 @@ it("shows an empty study and a missing combination without inventing results", a
 });
 
 it("validates the shipped study and rejects corrupted probabilities or duplicate settings", () => {
-  expect(parseValidationStudy(fixture).scenarios).toHaveLength(15);
+  expect(parseValidationStudy(fixture).scenarios).toHaveLength(20);
   const bad = structuredClone(fixture);
   bad.scenarios[0].coverage_90 = 1.5;
   expect(() => parseValidationStudy(bad)).toThrow("invalid");

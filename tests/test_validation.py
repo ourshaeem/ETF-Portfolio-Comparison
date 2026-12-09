@@ -148,3 +148,21 @@ def test_repeated_runs_have_identical_forecasts():
     a = walk_forward(panel(150), config())
     b = walk_forward(panel(150), config())
     pd.testing.assert_frame_equal(a, b)
+
+
+def test_sixty_spy_forty_qqq_is_evaluated_with_its_own_weights():
+    assert 0.4 in ValidationConfig().weights
+    prices = panel(150)
+    cfg = config(weights=(0.4, 0.5))
+    results = walk_forward(prices, cfg)
+    row = results.loc[results.qqq_weight == 0.4].iloc[0]
+    train = prices.iloc[:int(row.origin_session) + 1]
+    cal = mc.calibrate(np.log(train).diff().dropna())
+    returns = mc.simulate_asset_returns(cal, cfg.n_paths, max(cfg.horizons) * 21, int(row.simulation_seed))
+    paths = cf.simulate_cashflows(cf.portfolio_returns(returns, 0.4), cfg.initial, 0.0)
+    expected = cf.horizon_metrics(paths, cfg.initial, 0.0, cfg.floor, cfg.horizons)[0]
+    assert row.wealth_p05 == expected["wealth_p05"]
+    assert row.predicted_loss == expected["prob_loss"]
+    half = results.loc[(results.qqq_weight == 0.5) & (results.origin_session == row.origin_session)
+                       & (results.horizon_months == row.horizon_months)].iloc[0]
+    assert row.wealth_p05 != half.wealth_p05

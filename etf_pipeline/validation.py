@@ -25,7 +25,7 @@ GROUPS = ["horizon_months", "qqq_weight", "monthly_withdrawal"]
 @dataclass(frozen=True)
 class ValidationConfig:
     horizons: tuple[int, ...] = (3, 6, 12, 36, 60)
-    weights: tuple[float, ...] = (0.0, 0.5, 1.0)
+    weights: tuple[float, ...] = (0.0, 0.4, 0.5, 1.0)
     withdrawals: tuple[float, ...] = (0.0, 500.0, 1000.0, -500.0)
     min_train_sessions: int = 1260
     origin_every_months: int = 1

@@ -48,15 +48,15 @@ def write_artifacts(output: Path, forecasts: pd.DataFrame, summary: pd.DataFrame
     for name, frame in (("forecasts", forecasts), ("summary", summary), ("reliability", reliability)):
         (output / f"{name}.json").write_text(frame.to_json(orient="records", indent=2) + "\n")
 
-    colors = {0.0: "#2874b8", 0.5: "#238b45", 1.0: "#d95f02"}
-    label = lambda w: "All SPY" if w == 0 else "All QQQ" if w == 1 else f"{w:.0%} QQQ"
+    colors = {0.0: "#2874b8", 0.4: "#756bb1", 0.5: "#238b45", 1.0: "#d95f02"}
+    label = lambda w: "All SPY" if w == 0 else "All QQQ" if w == 1 else f"{1-w:.0%} SPY / {w:.0%} QQQ"
     shown_flow = 0.0 if (summary.monthly_withdrawal == 0).any() else float(summary.monthly_withdrawal.iloc[0])
     flow_label = withdrawal_label(shown_flow).lower()
     untouched = summary.loc[summary.monthly_withdrawal == shown_flow]
     fig, ax = plt.subplots(figsize=(9, 5), layout="constrained")
     horizons = sorted(summary.horizon_months.unique())
     for j, (weight, group) in enumerate(untouched.groupby("qqq_weight")):
-        x = np.array([horizons.index(h) for h in group.horizon_months]) + (j - 1) * 0.09
+        x = np.array([horizons.index(h) for h in group.horizon_months]) + (j - (untouched.qqq_weight.nunique() - 1) / 2) * 0.08
         ax.plot(x, group.coverage_90, "o-", label=label(weight), color=colors.get(weight))
         valid = group.coverage_90_ci_low.notna()
         if valid.any():
@@ -79,8 +79,10 @@ def write_artifacts(output: Path, forecasts: pd.DataFrame, summary: pd.DataFrame
 
     focus = 12 if 12 in horizons else horizons[0]
     groups = list(reliability.loc[(reliability.monthly_withdrawal == shown_flow) & (reliability.horizon_months == focus)].groupby("qqq_weight"))
-    fig, axes = plt.subplots(1, len(groups), figsize=(4.5 * len(groups), 4.6), layout="constrained", squeeze=False)
-    for ax, (weight, group) in zip(axes[0], groups):
+    columns = min(2, len(groups))
+    rows = int(np.ceil(len(groups) / columns))
+    fig, axes = plt.subplots(rows, columns, figsize=(4.8 * columns, 4.6 * rows), layout="constrained", squeeze=False)
+    for ax, (weight, group) in zip(axes.flat, groups):
         ax.plot(group.mean_predicted_loss, group.observed_loss_rate, "o-", color=colors.get(weight), label=label(weight))
         for row in group.itertuples():
             ax.annotate(str(row.n_forecasts), (row.mean_predicted_loss, row.observed_loss_rate), xytext=(3, 5), textcoords="offset points", fontsize=7)
@@ -89,6 +91,8 @@ def write_artifacts(output: Path, forecasts: pd.DataFrame, summary: pd.DataFrame
         ax.xaxis.set_major_formatter(PercentFormatter(1))
         ax.yaxis.set_major_formatter(PercentFormatter(1))
         ax.grid(alpha=0.2)
+    for ax in list(axes.flat)[len(groups):]:
+        ax.set_visible(False)
     fig.supxlabel("Mean predicted probability of loss")
     fig.supylabel("Observed share that lost money")
     fig.suptitle(f"Loss probability calibration · {focus}M, {flow_label}")

@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "metadata": {
-    "generated_at_utc": "2026-12-09T01:55:01.142011+00:00",
+    "generated_at_utc": "2026-12-09T02:35:08.026906+00:00",
     "input_sha256": "7d2cb590e383211b923c872a78346a44fda0b5c0ca2b9bd70f6a653b6776c1a1",
     "price_start": "1999-03-10",
     "price_end": "2026-12-08",
@@ -16,6 +16,7 @@
       ],
       "weights": [
         0.0,
+        0.4,
         0.5,
         1.0
       ],
@@ -51,6 +52,24 @@
       "brier_loss": 0.2325873343,
       "baseline_brier": 0.1959553362,
       "brier_skill": -0.1869405485,
+      "uncertainty_note": "Circular block-bootstrap approximation"
+    },
+    {
+      "horizon_months": 3,
+      "qqq_weight": 0.4,
+      "n_forecasts": 270,
+      "n_nonoverlapping": 82,
+      "first_origin": "2004-03-31",
+      "last_origin": "2026-08-31",
+      "coverage_90": 0.9703703704,
+      "coverage_90_ci_low": 0.9444444444,
+      "coverage_90_ci_high": 0.9925925926,
+      "mean_predicted_loss": 0.4613037037,
+      "observed_loss_rate": 0.237037037,
+      "loss_calibration_gap": -0.2242666667,
+      "brier_loss": 0.2306641167,
+      "baseline_brier": 0.1862897941,
+      "brier_skill": -0.2382005028,
       "uncertainty_note": "Circular block-bootstrap approximation"
     },
     {
@@ -109,6 +128,24 @@
     },
     {
       "horizon_months": 6,
+      "qqq_weight": 0.4,
+      "n_forecasts": 267,
+      "n_nonoverlapping": 41,
+      "first_origin": "2004-03-31",
+      "last_origin": "2026-05-29",
+      "coverage_90": 0.9588014981,
+      "coverage_90_ci_low": 0.9063670412,
+      "coverage_90_ci_high": 0.9926029963,
+      "mean_predicted_loss": 0.4464569288,
+      "observed_loss_rate": 0.191011236,
+      "loss_calibration_gap": -0.2554456929,
+      "brier_loss": 0.2213965431,
+      "baseline_brier": 0.1688607455,
+      "brier_skill": -0.3111190668,
+      "uncertainty_note": "Circular block-bootstrap approximation"
+    },
+    {
+      "horizon_months": 6,
       "qqq_weight": 0.5,
       "n_forecasts": 267,
       "n_nonoverlapping": 41,
@@ -159,6 +196,24 @@
       "brier_loss": 0.2078094828,
       "baseline_brier": 0.1617813573,
       "brier_skill": -0.2845082171,
+      "uncertainty_note": "Circular block-bootstrap approximation"
+    },
+    {
+      "horizon_months": 12,
+      "qqq_weight": 0.4,
+      "n_forecasts": 261,
+      "n_nonoverlapping": 22,
+      "first_origin": "2004-03-31",
+      "last_origin": "2025-11-28",
+      "coverage_90": 0.9578544061,
+      "coverage_90_ci_low": 0.9003831418,
+      "coverage_90_ci_high": 0.9923371648,
+      "mean_predicted_loss": 0.427,
+      "observed_loss_rate": 0.1340996169,
+      "loss_calibration_gap": -0.2929003831,
+      "brier_loss": 0.2083886015,
+      "baseline_brier": 0.1510141728,
+      "brier_skill": -0.3799274445,
       "uncertainty_note": "Circular block-bootstrap approximation"
     },
     {
@@ -217,6 +272,24 @@
     },
     {
       "horizon_months": 36,
+      "qqq_weight": 0.4,
+      "n_forecasts": 237,
+      "n_nonoverlapping": 7,
+      "first_origin": "2004-03-31",
+      "last_origin": "2023-11-30",
+      "coverage_90": 0.9873417722,
+      "coverage_90_ci_low": 0.970464135,
+      "coverage_90_ci_high": 1.0,
+      "mean_predicted_loss": 0.3891434599,
+      "observed_loss_rate": 0.1181434599,
+      "loss_calibration_gap": -0.271,
+      "brier_loss": 0.1689350211,
+      "baseline_brier": 0.1442049481,
+      "brier_skill": -0.1714925414,
+      "uncertainty_note": "Circular block-bootstrap approximation"
+    },
+    {
+      "horizon_months": 36,
       "qqq_weight": 0.5,
       "n_forecasts": 237,
       "n_nonoverlapping": 7,
@@ -271,6 +344,24 @@
     },
     {
       "horizon_months": 60,
+      "qqq_weight": 0.4,
+      "n_forecasts": 213,
+      "n_nonoverlapping": 4,
+      "first_origin": "2004-03-31",
+      "last_origin": "2021-11-30",
+      "coverage_90": 0.9671361502,
+      "coverage_90_ci_low": null,
+      "coverage_90_ci_high": null,
+      "mean_predicted_loss": 0.3783239437,
+      "observed_loss_rate": 0.0187793427,
+      "loss_calibration_gap": -0.3595446009,
+      "brier_loss": 0.1536873638,
+      "baseline_brier": 0.0986538263,
+      "brier_skill": -0.5578449371,
+      "uncertainty_note": "Too few independent periods; confidence intervals withheld"
+    },
+    {
+      "horizon_months": 60,
       "qqq_weight": 0.5,
       "n_forecasts": 213,
       "n_nonoverlapping": 4,
@@ -310,7 +401,7 @@
     {
       "horizon_months": 3,
       "qqq_weight": 0.0,
-      "monthly_withdrawal": 0,
+      "monthly_withdrawal": 0.0,
       "bin_low": 0.4,
       "bin_high": 0.5,
       "n_forecasts": 241,
@@ -320,7 +411,7 @@
     {
       "horizon_months": 3,
       "qqq_weight": 0.0,
-      "monthly_withdrawal": 0,
+      "monthly_withdrawal": 0.0,
       "bin_low": 0.5,
       "bin_high": 0.6,
       "n_forecasts": 29,
@@ -329,8 +420,38 @@
     },
     {
       "horizon_months": 3,
+      "qqq_weight": 0.4,
+      "monthly_withdrawal": 0.0,
+      "bin_low": 0.3,
+      "bin_high": 0.4,
+      "n_forecasts": 3,
+      "mean_predicted_loss": 0.3993333333,
+      "observed_loss_rate": 0.0
+    },
+    {
+      "horizon_months": 3,
+      "qqq_weight": 0.4,
+      "monthly_withdrawal": 0.0,
+      "bin_low": 0.4,
+      "bin_high": 0.5,
+      "n_forecasts": 232,
+      "mean_predicted_loss": 0.454049569,
+      "observed_loss_rate": 0.2327586207
+    },
+    {
+      "horizon_months": 3,
+      "qqq_weight": 0.4,
+      "monthly_withdrawal": 0.0,
+      "bin_low": 0.5,
+      "bin_high": 0.6,
+      "n_forecasts": 35,
+      "mean_predicted_loss": 0.5147,
+      "observed_loss_rate": 0.2857142857
+    },
+    {
+      "horizon_months": 3,
       "qqq_weight": 0.5,
-      "monthly_withdrawal": 0,
+      "monthly_withdrawal": 0.0,
       "bin_low": 0.4,
       "bin_high": 0.5,
       "n_forecasts": 231,
@@ -340,7 +461,7 @@
     {
       "horizon_months": 3,
       "qqq_weight": 0.5,
-      "monthly_withdrawal": 0,
+      "monthly_withdrawal": 0.0,
       "bin_low": 0.5,
       "bin_high": 0.6,
       "n_forecasts": 39,
@@ -350,7 +471,7 @@
     {
       "horizon_months": 3,
       "qqq_weight": 1.0,
-      "monthly_withdrawal": 0,
+      "monthly_withdrawal": 0.0,
       "bin_low": 0.4,
       "bin_high": 0.5,
       "n_forecasts": 198,
@@ -360,7 +481,7 @@
     {
       "horizon_months": 3,
       "qqq_weight": 1.0,
-      "monthly_withdrawal": 0,
+      "monthly_withdrawal": 0.0,
       "bin_low": 0.5,
       "bin_high": 0.6,
       "n_forecasts": 72,
@@ -370,7 +491,7 @@
     {
       "horizon_months": 6,
       "qqq_weight": 0.0,
-      "monthly_withdrawal": 0,
+      "monthly_withdrawal": 0.0,
       "bin_low": 0.3,
       "bin_high": 0.4,
       "n_forecasts": 41,
@@ -380,7 +501,7 @@
     {
       "horizon_months": 6,
       "qqq_weight": 0.0,
-      "monthly_withdrawal": 0,
+      "monthly_withdrawal": 0.0,
       "bin_low": 0.4,
       "bin_high": 0.5,
       "n_forecasts": 199,
@@ -390,7 +511,7 @@
     {
       "horizon_months": 6,
       "qqq_weight": 0.0,
-      "monthly_withdrawal": 0,
+      "monthly_withdrawal": 0.0,
       "bin_low": 0.5,
       "bin_high": 0.6,
       "n_forecasts": 27,
@@ -399,8 +520,38 @@
     },
     {
       "horizon_months": 6,
+      "qqq_weight": 0.4,
+      "monthly_withdrawal": 0.0,
+      "bin_low": 0.3,
+      "bin_high": 0.4,
+      "n_forecasts": 43,
+      "mean_predicted_loss": 0.3874651163,
+      "observed_loss_rate": 0.2325581395
+    },
+    {
+      "horizon_months": 6,
+      "qqq_weight": 0.4,
+      "monthly_withdrawal": 0.0,
+      "bin_low": 0.4,
+      "bin_high": 0.5,
+      "n_forecasts": 184,
+      "mean_predicted_loss": 0.4446684783,
+      "observed_loss_rate": 0.1793478261
+    },
+    {
+      "horizon_months": 6,
+      "qqq_weight": 0.4,
+      "monthly_withdrawal": 0.0,
+      "bin_low": 0.5,
+      "bin_high": 0.6,
+      "n_forecasts": 40,
+      "mean_predicted_loss": 0.5181,
+      "observed_loss_rate": 0.2
+    },
+    {
+      "horizon_months": 6,
       "qqq_weight": 0.5,
-      "monthly_withdrawal": 0,
+      "monthly_withdrawal": 0.0,
       "bin_low": 0.3,
       "bin_high": 0.4,
       "n_forecasts": 42,
@@ -410,7 +561,7 @@
     {
       "horizon_months": 6,
       "qqq_weight": 0.5,
-      "monthly_withdrawal": 0,
+      "monthly_withdrawal": 0.0,
       "bin_low": 0.4,
       "bin_high": 0.5,
       "n_forecasts": 182,
@@ -420,7 +571,7 @@
     {
       "horizon_months": 6,
       "qqq_weight": 0.5,
-      "monthly_withdrawal": 0,
+      "monthly_withdrawal": 0.0,
       "bin_low": 0.5,
       "bin_high": 0.6,
       "n_forecasts": 43,
@@ -430,7 +581,7 @@
     {
       "horizon_months": 6,
       "qqq_weight": 1.0,
-      "monthly_withdrawal": 0,
+      "monthly_withdrawal": 0.0,
       "bin_low": 0.3,
       "bin_high": 0.4,
       "n_forecasts": 24,
@@ -440,7 +591,7 @@
     {
       "horizon_months": 6,
       "qqq_weight": 1.0,
-      "monthly_withdrawal": 0,
+      "monthly_withdrawal": 0.0,
       "bin_low": 0.4,
       "bin_high": 0.5,
       "n_forecasts": 167,
@@ -450,7 +601,7 @@
     {
       "horizon_months": 6,
       "qqq_weight": 1.0,
-      "monthly_withdrawal": 0,
+      "monthly_withdrawal": 0.0,
       "bin_low": 0.5,
       "bin_high": 0.6,
       "n_forecasts": 76,
@@ -460,7 +611,7 @@
     {
       "horizon_months": 12,
       "qqq_weight": 0.0,
-      "monthly_withdrawal": 0,
+      "monthly_withdrawal": 0.0,
       "bin_low": 0.3,
       "bin_high": 0.4,
       "n_forecasts": 112,
@@ -470,7 +621,7 @@
     {
       "horizon_months": 12,
       "qqq_weight": 0.0,
-      "monthly_withdrawal": 0,
+      "monthly_withdrawal": 0.0,
       "bin_low": 0.4,
       "bin_high": 0.5,
       "n_forecasts": 120,
@@ -480,7 +631,7 @@
     {
       "horizon_months": 12,
       "qqq_weight": 0.0,
-      "monthly_withdrawal": 0,
+      "monthly_withdrawal": 0.0,
       "bin_low": 0.5,
       "bin_high": 0.6,
       "n_forecasts": 29,
@@ -489,8 +640,38 @@
     },
     {
       "horizon_months": 12,
+      "qqq_weight": 0.4,
+      "monthly_withdrawal": 0.0,
+      "bin_low": 0.3,
+      "bin_high": 0.4,
+      "n_forecasts": 109,
+      "mean_predicted_loss": 0.3663853211,
+      "observed_loss_rate": 0.128440367
+    },
+    {
+      "horizon_months": 12,
+      "qqq_weight": 0.4,
+      "monthly_withdrawal": 0.0,
+      "bin_low": 0.4,
+      "bin_high": 0.5,
+      "n_forecasts": 112,
+      "mean_predicted_loss": 0.4509375,
+      "observed_loss_rate": 0.1696428571
+    },
+    {
+      "horizon_months": 12,
+      "qqq_weight": 0.4,
+      "monthly_withdrawal": 0.0,
+      "bin_low": 0.5,
+      "bin_high": 0.6,
+      "n_forecasts": 40,
+      "mean_predicted_loss": 0.52515,
+      "observed_loss_rate": 0.05
+    },
+    {
+      "horizon_months": 12,
       "qqq_weight": 0.5,
-      "monthly_withdrawal": 0,
+      "monthly_withdrawal": 0.0,
       "bin_low": 0.3,
       "bin_high": 0.4,
       "n_forecasts": 107,
@@ -500,7 +681,7 @@
     {
       "horizon_months": 12,
       "qqq_weight": 0.5,
-      "monthly_withdrawal": 0,
+      "monthly_withdrawal": 0.0,
       "bin_low": 0.4,
       "bin_high": 0.5,
       "n_forecasts": 112,
@@ -510,7 +691,7 @@
     {
       "horizon_months": 12,
       "qqq_weight": 0.5,
-      "monthly_withdrawal": 0,
+      "monthly_withdrawal": 0.0,
       "bin_low": 0.5,
       "bin_high": 0.6,
       "n_forecasts": 42,
@@ -520,7 +701,7 @@
     {
       "horizon_months": 12,
       "qqq_weight": 1.0,
-      "monthly_withdrawal": 0,
+      "monthly_withdrawal": 0.0,
       "bin_low": 0.3,
       "bin_high": 0.4,
       "n_forecasts": 80,
@@ -530,7 +711,7 @@
     {
       "horizon_months": 12,
       "qqq_weight": 1.0,
-      "monthly_withdrawal": 0,
+      "monthly_withdrawal": 0.0,
       "bin_low": 0.4,
       "bin_high": 0.5,
       "n_forecasts": 109,
@@ -540,7 +721,7 @@
     {
       "horizon_months": 12,
       "qqq_weight": 1.0,
-      "monthly_withdrawal": 0,
+      "monthly_withdrawal": 0.0,
       "bin_low": 0.5,
       "bin_high": 0.6,
       "n_forecasts": 72,
@@ -550,7 +731,7 @@
     {
       "horizon_months": 36,
       "qqq_weight": 0.0,
-      "monthly_withdrawal": 0,
+      "monthly_withdrawal": 0.0,
       "bin_low": 0.2,
       "bin_high": 0.3,
       "n_forecasts": 54,
@@ -560,7 +741,7 @@
     {
       "horizon_months": 36,
       "qqq_weight": 0.0,
-      "monthly_withdrawal": 0,
+      "monthly_withdrawal": 0.0,
       "bin_low": 0.3,
       "bin_high": 0.4,
       "n_forecasts": 83,
@@ -570,7 +751,7 @@
     {
       "horizon_months": 36,
       "qqq_weight": 0.0,
-      "monthly_withdrawal": 0,
+      "monthly_withdrawal": 0.0,
       "bin_low": 0.4,
       "bin_high": 0.5,
       "n_forecasts": 71,
@@ -580,7 +761,7 @@
     {
       "horizon_months": 36,
       "qqq_weight": 0.0,
-      "monthly_withdrawal": 0,
+      "monthly_withdrawal": 0.0,
       "bin_low": 0.5,
       "bin_high": 0.6,
       "n_forecasts": 28,
@@ -590,7 +771,7 @@
     {
       "horizon_months": 36,
       "qqq_weight": 0.0,
-      "monthly_withdrawal": 0,
+      "monthly_withdrawal": 0.0,
       "bin_low": 0.6,
       "bin_high": 0.7,
       "n_forecasts": 1,
@@ -599,8 +780,58 @@
     },
     {
       "horizon_months": 36,
+      "qqq_weight": 0.4,
+      "monthly_withdrawal": 0.0,
+      "bin_low": 0.2,
+      "bin_high": 0.3,
+      "n_forecasts": 57,
+      "mean_predicted_loss": 0.2715350877,
+      "observed_loss_rate": 0.0
+    },
+    {
+      "horizon_months": 36,
+      "qqq_weight": 0.4,
+      "monthly_withdrawal": 0.0,
+      "bin_low": 0.3,
+      "bin_high": 0.4,
+      "n_forecasts": 69,
+      "mean_predicted_loss": 0.3380869565,
+      "observed_loss_rate": 0.0
+    },
+    {
+      "horizon_months": 36,
+      "qqq_weight": 0.4,
+      "monthly_withdrawal": 0.0,
+      "bin_low": 0.4,
+      "bin_high": 0.5,
+      "n_forecasts": 69,
+      "mean_predicted_loss": 0.447173913,
+      "observed_loss_rate": 0.3188405797
+    },
+    {
+      "horizon_months": 36,
+      "qqq_weight": 0.4,
+      "monthly_withdrawal": 0.0,
+      "bin_low": 0.5,
+      "bin_high": 0.6,
+      "n_forecasts": 41,
+      "mean_predicted_loss": 0.5357195122,
+      "observed_loss_rate": 0.1463414634
+    },
+    {
+      "horizon_months": 36,
+      "qqq_weight": 0.4,
+      "monthly_withdrawal": 0.0,
+      "bin_low": 0.6,
+      "bin_high": 0.7,
+      "n_forecasts": 1,
+      "mean_predicted_loss": 0.602,
+      "observed_loss_rate": 0.0
+    },
+    {
+      "horizon_months": 36,
       "qqq_weight": 0.5,
-      "monthly_withdrawal": 0,
+      "monthly_withdrawal": 0.0,
       "bin_low": 0.2,
       "bin_high": 0.3,
       "n_forecasts": 52,
@@ -610,7 +841,7 @@
     {
       "horizon_months": 36,
       "qqq_weight": 0.5,
-      "monthly_withdrawal": 0,
+      "monthly_withdrawal": 0.0,
       "bin_low": 0.3,
       "bin_high": 0.4,
       "n_forecasts": 72,
@@ -620,7 +851,7 @@
     {
       "horizon_months": 36,
       "qqq_weight": 0.5,
-      "monthly_withdrawal": 0,
+      "monthly_withdrawal": 0.0,
       "bin_low": 0.4,
       "bin_high": 0.5,
       "n_forecasts": 69,
@@ -630,7 +861,7 @@
     {
       "horizon_months": 36,
       "qqq_weight": 0.5,
-      "monthly_withdrawal": 0,
+      "monthly_withdrawal": 0.0,
       "bin_low": 0.5,
       "bin_high": 0.6,
       "n_forecasts": 43,
@@ -640,7 +871,7 @@
     {
       "horizon_months": 36,
       "qqq_weight": 0.5,
-      "monthly_withdrawal": 0,
+      "monthly_withdrawal": 0.0,
       "bin_low": 0.6,
       "bin_high": 0.7,
       "n_forecasts": 1,
@@ -650,7 +881,7 @@
     {
       "horizon_months": 36,
       "qqq_weight": 1.0,
-      "monthly_withdrawal": 0,
+      "monthly_withdrawal": 0.0,
       "bin_low": 0.2,
       "bin_high": 0.3,
       "n_forecasts": 26,
@@ -660,7 +891,7 @@
     {
       "horizon_months": 36,
       "qqq_weight": 1.0,
-      "monthly_withdrawal": 0,
+      "monthly_withdrawal": 0.0,
       "bin_low": 0.3,
       "bin_high": 0.4,
       "n_forecasts": 86,
@@ -670,7 +901,7 @@
     {
       "horizon_months": 36,
       "qqq_weight": 1.0,
-      "monthly_withdrawal": 0,
+      "monthly_withdrawal": 0.0,
       "bin_low": 0.4,
       "bin_high": 0.5,
       "n_forecasts": 51,
@@ -680,7 +911,7 @@
     {
       "horizon_months": 36,
       "qqq_weight": 1.0,
-      "monthly_withdrawal": 0,
+      "monthly_withdrawal": 0.0,
       "bin_low": 0.5,
       "bin_high": 0.6,
       "n_forecasts": 63,
@@ -690,7 +921,7 @@
     {
       "horizon_months": 36,
       "qqq_weight": 1.0,
-      "monthly_withdrawal": 0,
+      "monthly_withdrawal": 0.0,
       "bin_low": 0.6,
       "bin_high": 0.7,
       "n_forecasts": 11,
@@ -700,7 +931,7 @@
     {
       "horizon_months": 60,
       "qqq_weight": 0.0,
-      "monthly_withdrawal": 0,
+      "monthly_withdrawal": 0.0,
       "bin_low": 0.1,
       "bin_high": 0.2,
       "n_forecasts": 3,
@@ -710,7 +941,7 @@
     {
       "horizon_months": 60,
       "qqq_weight": 0.0,
-      "monthly_withdrawal": 0,
+      "monthly_withdrawal": 0.0,
       "bin_low": 0.2,
       "bin_high": 0.3,
       "n_forecasts": 71,
@@ -720,7 +951,7 @@
     {
       "horizon_months": 60,
       "qqq_weight": 0.0,
-      "monthly_withdrawal": 0,
+      "monthly_withdrawal": 0.0,
       "bin_low": 0.3,
       "bin_high": 0.4,
       "n_forecasts": 56,
@@ -730,7 +961,7 @@
     {
       "horizon_months": 60,
       "qqq_weight": 0.0,
-      "monthly_withdrawal": 0,
+      "monthly_withdrawal": 0.0,
       "bin_low": 0.4,
       "bin_high": 0.5,
       "n_forecasts": 56,
@@ -740,7 +971,7 @@
     {
       "horizon_months": 60,
       "qqq_weight": 0.0,
-      "monthly_withdrawal": 0,
+      "monthly_withdrawal": 0.0,
       "bin_low": 0.5,
       "bin_high": 0.6,
       "n_forecasts": 23,
@@ -750,7 +981,7 @@
     {
       "horizon_months": 60,
       "qqq_weight": 0.0,
-      "monthly_withdrawal": 0,
+      "monthly_withdrawal": 0.0,
       "bin_low": 0.6,
       "bin_high": 0.7,
       "n_forecasts": 4,
@@ -759,8 +990,68 @@
     },
     {
       "horizon_months": 60,
+      "qqq_weight": 0.4,
+      "monthly_withdrawal": 0.0,
+      "bin_low": 0.1,
+      "bin_high": 0.2,
+      "n_forecasts": 4,
+      "mean_predicted_loss": 0.183875,
+      "observed_loss_rate": 0.0
+    },
+    {
+      "horizon_months": 60,
+      "qqq_weight": 0.4,
+      "monthly_withdrawal": 0.0,
+      "bin_low": 0.2,
+      "bin_high": 0.3,
+      "n_forecasts": 63,
+      "mean_predicted_loss": 0.2515,
+      "observed_loss_rate": 0.0
+    },
+    {
+      "horizon_months": 60,
+      "qqq_weight": 0.4,
+      "monthly_withdrawal": 0.0,
+      "bin_low": 0.3,
+      "bin_high": 0.4,
+      "n_forecasts": 51,
+      "mean_predicted_loss": 0.3434117647,
+      "observed_loss_rate": 0.0
+    },
+    {
+      "horizon_months": 60,
+      "qqq_weight": 0.4,
+      "monthly_withdrawal": 0.0,
+      "bin_low": 0.4,
+      "bin_high": 0.5,
+      "n_forecasts": 57,
+      "mean_predicted_loss": 0.4479385965,
+      "observed_loss_rate": 0.0
+    },
+    {
+      "horizon_months": 60,
+      "qqq_weight": 0.4,
+      "monthly_withdrawal": 0.0,
+      "bin_low": 0.5,
+      "bin_high": 0.6,
+      "n_forecasts": 34,
+      "mean_predicted_loss": 0.5439117647,
+      "observed_loss_rate": 0.1176470588
+    },
+    {
+      "horizon_months": 60,
+      "qqq_weight": 0.4,
+      "monthly_withdrawal": 0.0,
+      "bin_low": 0.6,
+      "bin_high": 0.7,
+      "n_forecasts": 4,
+      "mean_predicted_loss": 0.615875,
+      "observed_loss_rate": 0.0
+    },
+    {
+      "horizon_months": 60,
       "qqq_weight": 0.5,
-      "monthly_withdrawal": 0,
+      "monthly_withdrawal": 0.0,
       "bin_low": 0.1,
       "bin_high": 0.2,
       "n_forecasts": 4,
@@ -770,7 +1061,7 @@
     {
       "horizon_months": 60,
       "qqq_weight": 0.5,
-      "monthly_withdrawal": 0,
+      "monthly_withdrawal": 0.0,
       "bin_low": 0.2,
       "bin_high": 0.3,
       "n_forecasts": 61,
@@ -780,7 +1071,7 @@
     {
       "horizon_months": 60,
       "qqq_weight": 0.5,
-      "monthly_withdrawal": 0,
+      "monthly_withdrawal": 0.0,
       "bin_low": 0.3,
       "bin_high": 0.4,
       "n_forecasts": 47,
@@ -790,7 +1081,7 @@
     {
       "horizon_months": 60,
       "qqq_weight": 0.5,
-      "monthly_withdrawal": 0,
+      "monthly_withdrawal": 0.0,
       "bin_low": 0.4,
       "bin_high": 0.5,
       "n_forecasts": 59,
@@ -800,7 +1091,7 @@
     {
       "horizon_months": 60,
       "qqq_weight": 0.5,
-      "monthly_withdrawal": 0,
+      "monthly_withdrawal": 0.0,
       "bin_low": 0.5,
       "bin_high": 0.6,
       "n_forecasts": 36,
@@ -810,7 +1101,7 @@
     {
       "horizon_months": 60,
       "qqq_weight": 0.5,
-      "monthly_withdrawal": 0,
+      "monthly_withdrawal": 0.0,
       "bin_low": 0.6,
       "bin_high": 0.7,
       "n_forecasts": 6,
@@ -820,7 +1111,7 @@
     {
       "horizon_months": 60,
       "qqq_weight": 1.0,
-      "monthly_withdrawal": 0,
+      "monthly_withdrawal": 0.0,
       "bin_low": 0.2,
       "bin_high": 0.3,
       "n_forecasts": 44,
@@ -830,7 +1121,7 @@
     {
       "horizon_months": 60,
       "qqq_weight": 1.0,
-      "monthly_withdrawal": 0,
+      "monthly_withdrawal": 0.0,
       "bin_low": 0.3,
       "bin_high": 0.4,
       "n_forecasts": 55,
@@ -840,7 +1131,7 @@
     {
       "horizon_months": 60,
       "qqq_weight": 1.0,
-      "monthly_withdrawal": 0,
+      "monthly_withdrawal": 0.0,
       "bin_low": 0.4,
       "bin_high": 0.5,
       "n_forecasts": 41,
@@ -850,7 +1141,7 @@
     {
       "horizon_months": 60,
       "qqq_weight": 1.0,
-      "monthly_withdrawal": 0,
+      "monthly_withdrawal": 0.0,
       "bin_low": 0.5,
       "bin_high": 0.6,
       "n_forecasts": 52,
@@ -860,7 +1151,7 @@
     {
       "horizon_months": 60,
       "qqq_weight": 1.0,
-      "monthly_withdrawal": 0,
+      "monthly_withdrawal": 0.0,
       "bin_low": 0.6,
       "bin_high": 0.7,
       "n_forecasts": 21,

@@ -10,7 +10,7 @@ import { DataTable } from "../components/DataTable";
 import { StatTile } from "../components/StatTile";
 import { axis } from "../chart";
 
-const mixLabel = (w: number) => w === 0 ? "All SPY" : w === 1 ? "All QQQ" : `${pct(w, 0)} QQQ / ${pct(1 - w, 0)} SPY`;
+const mixLabel = (w: number) => w === 0 ? "All SPY" : w === 1 ? "All QQQ" : `${pct(1 - w, 0)} SPY / ${pct(w, 0)} QQQ`;
 const horizonLabel = (months: number) => months < 12 ? `${months} months` : `${months / 12} year${months === 12 ? "" : "s"}`;
 
 export function Validation({ colors }: { colors: Colors }) {

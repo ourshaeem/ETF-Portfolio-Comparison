@@ -39,7 +39,8 @@ python -m etf_pipeline.validation --output-dir outputs/validation
 
 The default study uses 2,000 simulation paths per historical origin, expanding
 training after a 1,260-session warmup, and monthly closing origins. It evaluates
-3/6/12/36/60-month horizons, 0/50/100% QQQ, and the four existing cash-flow modes.
+3/6/12/36/60-month horizons, 0/40/50/100% QQQ (including the project’s
+60% SPY / 40% QQQ portfolio), and the four existing cash-flow modes.
 Months mean 21 trading sessions, matching production. This is fewer paths than
 the production 10,000-path run to make repeated historical fitting practical.
 
@@ -117,8 +118,8 @@ show counts without naive binomial error bars.
 ## Findings from the local run
 
 Snapshot: 6,981 common SPY/QQQ sessions, 1999-03-10 through 2026-12-08. There were
-270 distinct mature monthly origins and 14,976 scenario observations; these counts
-must not be interpreted as 14,976 independent historical experiments.
+270 distinct mature monthly origins and 19,968 scenario observations; these counts
+must not be interpreted as 19,968 independent historical experiments.
 
 For the untouched 50/50 portfolio at a 12-month horizon:
 
@@ -127,15 +128,19 @@ For the untouched 50/50 portfolio at a 12-month horizon:
 - Empirical coverage of the nominal 90% wealth interval: **96.2%**.
 - Loss Brier score: **0.209**, versus **0.142** for the past-only baseline.
 
+For the 60% SPY / 40% QQQ portfolio at 12 months, predicted loss probability
+averaged **42.7%**, observed losses were **13.4%**, and the
+90% interval covered **95.8%** of outcomes.
+
 The model overpredicted losses in this historical sample. Higher-than-nominal
 interval coverage alone does not show whether width, location bias, or changing
 regimes caused the mismatch. These results do not establish that future losses
 are less likely than the model says, and no production tuning follows automatically.
 
 A 10,000-path sensitivity run on a matched annual-origin subset of 3/6/12-month
-untouched scenarios compared 204 forecasts. Mean absolute loss-probability change
+untouched scenarios compared 272 forecasts. Mean absolute loss-probability change
 was **0.78 percentage points**, with a maximum of **2.79 points**. The median absolute
-5th-percentile wealth change was **$239**, maximum **$1,166**. This checks Monte Carlo
+5th-percentile wealth change was **$240**, maximum **$1,166**. This checks Monte Carlo
 noise on the matched subset, not all scenarios or a better model. Do not compare
 aggregate baseline scores across the monthly and annual-origin studies, since their
 eligible historical baseline samples differ.
