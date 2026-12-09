@@ -9,7 +9,7 @@ import numpy as np
 import pandas as pd
 from sqlalchemy import text
 
-from . import db, transform
+from . import data_quality as dq, db, quality_service, transform
 from .analytics import ab_test, cashflow, monte_carlo, vol_model
 from .config import Settings, get_settings
 from .extract import alphavantage_client as avc
@@ -49,7 +49,8 @@ def _load_profile(conn, prof: yfc.FundProfile, is_core: bool) -> int:
     return aid
 
 
-def extract_asset(symbol: str, s: Settings) -> None:
+def extract_asset(symbol: str, s: Settings, window: dq.MarketWindow | None = None) -> dq.AssetReport:
+    window = window or dq.market_window(s.history_start)
     is_index = symbol.startswith("^")
     is_core = symbol in s.core_symbols
 
@@ -74,12 +75,19 @@ def extract_asset(symbol: str, s: Settings) -> None:
             with db.transaction() as conn:
                 db.log_ingestion(conn, f"prices:{symbol}", 0, "error", "yfinance", str(exc))
             log.error("No price source available for %s: %s", symbol, exc)
-            return
+            return dq.unavailable(symbol, "download", f"Price download failed ({type(exc).__name__}); inspect pipeline logs.")
         log.warning("yfinance prices failed for %s (%s) — falling back to Alpha Vantage", symbol, exc)
         px = avc.fetch_prices(symbol, s.alpha_vantage_key)
         source, status, message = "alphavantage", "fallback", str(exc)
 
-    px = transform.clean_prices(px)
+    report = dq.audit_prices(px, symbol, "download", window, s.history_start,
+                             inception=prof.inception_date, source=source)
+    if report.status == "failed":
+        with db.transaction() as conn:
+            db.log_ingestion(conn, f"prices:{symbol}", 0, "error", source, "Download rejected by data quality checks")
+        log.error("Rejected invalid download for %s", symbol)
+        return report
+    px = transform.clean_prices(dq.completed_prices(px, window))
     with db.transaction() as conn:
         aid = _load_profile(conn, prof, is_core)
         rows = px[["trade_date", "open", "high", "low", "close", "adj_close", "volume"]].assign(
@@ -93,6 +101,7 @@ def extract_asset(symbol: str, s: Settings) -> None:
         db.upsert_df(conn, "dividend", divs.assign(asset_id=aid), ["asset_id", "ex_date"])
         db.log_ingestion(conn, f"prices:{symbol}", n, status, source, message)
     log.info("Loaded %s: %d rows from %s", symbol, n, source)
+    return report
 
 
 def extract_risk_free(s: Settings) -> None:
@@ -114,14 +123,19 @@ def extract_risk_free(s: Settings) -> None:
     log.info("Loaded %d risk-free rows from %s", n, source)
 
 
-def run_extract(s: Settings) -> None:
+def run_extract(s: Settings) -> list[dq.AssetReport]:
+    window = dq.market_window(s.history_start)
+    reports = []
     for symbol in s.all_symbols:
         try:
-            extract_asset(symbol, s)
-        except Exception:  # noqa: BLE001 - one bad ticker must not stop the run
+            reports.append(extract_asset(symbol, s, window))
+        except Exception as exc:  # noqa: BLE001 - audit every ticker before gating models
             log.exception("Extract failed for %s", symbol)
+            reports.append(dq.unavailable(symbol, "download", f"Extraction failed ({type(exc).__name__}); inspect pipeline logs."))
         time.sleep(0.5)  # be polite to Yahoo
+    quality_service.save_report(reports, window, "download")
     extract_risk_free(s)
+    return reports
 
 
 # ================================================================== TRANSFORM ==
@@ -130,8 +144,10 @@ def load_prices() -> pd.DataFrame:
         """
         SELECT a.symbol, a.asset_class, p.trade_date, p.close::float AS close, p.adj_close::float AS adj_close
         FROM price_daily p JOIN asset a USING (asset_id)
+        WHERE p.trade_date <= :completed
         ORDER BY a.symbol, p.trade_date
         """,
+        params={"completed": dq.market_window(get_settings().history_start).expected_date},
         parse_dates=["trade_date"],
     )
 
@@ -199,7 +215,9 @@ def run_transform(s: Settings) -> None:
 
 # ================================================================ MONTE CARLO ==
 def current_risk_free() -> float:
-    return float(db.read_sql("SELECT annual_rate::float AS r FROM risk_free_rate ORDER BY rate_date DESC LIMIT 1")["r"].iloc[0])
+    return float(db.read_sql(
+        "SELECT annual_rate::float AS r FROM risk_free_rate WHERE rate_date <= :completed ORDER BY rate_date DESC LIMIT 1",
+        {"completed": dq.market_window(get_settings().history_start).expected_date})["r"].iloc[0])
 
 
 def calibration_returns(wide: pd.DataFrame, years: int) -> pd.DataFrame:
@@ -393,7 +411,9 @@ def run_ab(s: Settings) -> int:
         pdaily = db.read_sql(
             """SELECT p.code, p.portfolio_id, d.trade_date, d.daily_return
                FROM portfolio_daily d JOIN portfolio p USING (portfolio_id)
-               WHERE p.code IN ('SPY_60_QQQ_40', 'SPY_50_QQQ_50') AND d.daily_return IS NOT NULL""",
+               WHERE p.code IN ('SPY_60_QQQ_40', 'SPY_50_QQQ_50') AND d.daily_return IS NOT NULL
+                 AND d.trade_date <= :completed""",
+            params={"completed": dq.market_window(s.history_start).expected_date},
             parse_dates=["trade_date"],
         )
         wide = pdaily.pivot(index="trade_date", columns="code", values="daily_return").dropna()
@@ -460,6 +480,7 @@ def run_ml(s: Settings) -> int:
 # Order matters: the Monte Carlo's "ML vol" scenario reads the ML model's forecast.
 STEPS = {
     "extract": run_extract,
+    "quality": quality_service.run_quality,
     "transform": run_transform,
     "ml": run_ml,
     "ab_test": run_ab,
@@ -471,9 +492,25 @@ def run(steps: list[str] | None = None) -> None:
     s = get_settings()
     db.wait_for_db()
     db.ensure_schema()
-    for name in steps or list(STEPS):
+    selected = list(steps) if steps is not None else list(STEPS)
+    unknown = set(selected) - set(STEPS)
+    if unknown:
+        raise ValueError(f"Unknown pipeline steps: {', '.join(sorted(unknown))}")
+    # A partial model/transform rerun must not bypass input validation. Place the
+    # quality gate immediately before the first derived step, after extraction.
+    derived = {"transform", "ml", "ab_test", "monte_carlo"}
+    if any(name in derived for name in selected):
+        selected = [name for name in selected if name != "quality"]
+        selected.insert(next(i for i, name in enumerate(selected) if name in derived), "quality")
+    downloads = None
+    for name in selected:
         t0 = time.monotonic()
         log.info("=== %s ===", name)
-        STEPS[name](s)
+        if name == "extract":
+            downloads = STEPS[name](s)
+        elif name == "quality":
+            STEPS[name](s, downloads)
+        else:
+            STEPS[name](s)
         log.info("=== %s done in %.1fs ===", name, time.monotonic() - t0)
     db.prune_runs(s.keep_runs)

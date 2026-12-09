@@ -61,7 +61,7 @@ flowchart LR
 | Business recommendation | [docs/business_recommendation.md](docs/business_recommendation.md) |
 | Python, database, GitHub, Docker | All of the above. `docker compose up` runs everything; CI runs on GitHub Actions. |
 | **Custom ML model** | Next-month volatility forecaster: HAR-RV + gradient boosting on its residuals, with walk-forward validation against naive and HAR baselines. Its forecast feeds a Monte Carlo scenario. ([vol_model.py](etf_pipeline/analytics/vol_model.py)) |
-| **DBMS in 2NF** | 47 tables + 34 Tableau views; every non-key attribute depends on the whole key (rationale in the header of [schema.sql](db/schema.sql)) |
+| **DBMS in 2NF** | 50 tables + 34 Tableau views; every non-key attribute depends on the whole key (rationale in the header of [schema.sql](db/schema.sql)) |
 | **Working AI integration** | Claude (`claude-opus-5-5`) answers questions by calling 8 tools that query the live DB and run new simulations ([analyst.py](etf_pipeline/ai/analyst.py)) |
 | **Modern web front-end** | React 18 + TypeScript + Vite + Recharts. Seven views (including the investor simulator), dark mode, a table view behind every chart, colour-blind-validated palette. |
 | **Docker / cloud deployment** | 4-service `docker-compose.yml`; the same images deploy to any Docker host (see [Deploying](#deploying-to-the-cloud)) |
@@ -111,6 +111,46 @@ display immediately; new slider selections wait 120 ms to combine rapid changes.
 Outdated requests are cancelled, and results from a previous selection are hidden
 until the selected charts arrive. A status message shows updates and offers a retry
 if a request fails or the initial pipeline has not produced results yet.
+
+### Data quality report
+
+The Overview tab includes **Can we trust the input data?**, showing the most recent
+saved audit, its check time, expected completed session and findings per asset.
+**Refresh report** reloads that snapshot; it does not download data or run checks.
+The JSON report is available at `GET /api/data-quality`.
+
+The pipeline now runs `extract → quality → transform → ml → ab_test → monte_carlo`.
+To scan existing prices without downloading data or recalculating models:
+
+```bash
+docker compose exec pipeline python -m etf_pipeline run --steps quality
+```
+
+- Downloads are checked **before cleaning or upserting**, so duplicates and invalid
+  values cannot silently disappear. Failed downloads are rejected and recorded.
+- Empty data, invalid/future dates, duplicate dates, nonpositive/nonfinite prices,
+  inconsistent OHLC ranges, invalid volume and ETF rows outside the trading calendar
+  block new model runs. A failed current download also blocks the run even if old
+  database rows remain valid. Existing successful model results are retained.
+- Missing/stale sessions, adjusted daily moves above 20%, unadjusted fallback
+  prices and index observations outside the equity calendar are review warnings.
+  Large market moves are never automatically removed.
+- NYSE sessions account for holidays, exceptional closures and early closes. The
+  latest expected session is one hour after its actual close. Incomplete daily
+  bars are excluded from loading and model inputs.
+- Coverage starts at the later of `HISTORY_START` and reported fund inception. If
+  inception is unknown, coverage starts at the first observed row and a warning
+  discloses that earlier gaps cannot be checked. All configured ETFs are assumed
+  to follow the US equity session calendar. Treasury yields are outside this report.
+- Partial model/transform reruns automatically run the quality gate first. Audits
+  retain the latest 50 snapshots in three normalized PostgreSQL tables.
+
+Tests include isolated PostgreSQL schemas for persistence, concurrent schema
+initialization and blocking invalid model inputs. To run them locally:
+
+```bash
+QUALITY_TEST_DATABASE_URL=postgresql+psycopg://etf:etf@localhost:5432/etf make test
+```
 
 The EDA notebook is [notebooks/01_eda.ipynb](notebooks/01_eda.ipynb). It reads from Postgres, so run
 the pipeline first.

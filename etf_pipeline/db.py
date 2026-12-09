@@ -44,6 +44,9 @@ def wait_for_db(timeout: int = 60) -> None:
 def ensure_schema() -> None:
     """Apply db/schema.sql and db/views.sql. Both are idempotent."""
     with get_engine().begin() as conn, conn.connection.cursor() as cur:
+        # API and pipeline can start together. Serialize idempotent DDL so their
+        # concurrent CREATE TABLE calls cannot collide in PostgreSQL's catalogs.
+        cur.execute("SELECT pg_advisory_xact_lock(73190421)")
         for name in ("schema.sql", "views.sql"):
             cur.execute((DB_DIR / name).read_text())  # no params -> '%' in comments is safe
     log.info("Schema ensured")

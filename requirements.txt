@@ -13,3 +13,4 @@ anthropic==1.13.0
 python-dotenv==1.2.4
 APScheduler==3.11.3
 requests==2.34.2
+pandas-market-calendars==5.7.1

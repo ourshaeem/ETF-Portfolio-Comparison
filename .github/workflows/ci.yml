@@ -28,6 +28,8 @@ jobs:
           cache: pip
       - run: pip install -r requirements-dev.txt
       - name: Unit tests
+        env:
+          QUALITY_TEST_DATABASE_URL: postgresql+psycopg://etf:etf@localhost:5432/etf
         run: pytest -q
       - name: Pipeline smoke test (live APIs, 1,000 paths)
         # Yahoo sometimes rate-limits GitHub-hosted runners; report, don't block.
