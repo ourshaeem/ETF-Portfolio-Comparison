@@ -1,6 +1,7 @@
 // Thin typed client for the FastAPI service. Rows are loosely typed records: the
 // server owns the schema (see etf_pipeline/queries.py) and every view reads by name.
 export type Row = Record<string, any>;
+import { parseValidationStudy } from "./validationStudy";
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(path, init);
@@ -12,6 +13,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 export const api = {
+  validation: () => request<unknown>("/data/simulator-validation.json").then(parseValidationStudy),
   dataQuality: () => request<{ run: Row | null; assets: Row[]; checks: Row[] }>("/api/data-quality"),
   meta: () => request<Row>("/api/meta"),
   growth: (symbols: string[], start?: string) =>

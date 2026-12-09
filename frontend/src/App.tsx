@@ -10,10 +10,12 @@ import { RiskMonteCarlo } from "./views/RiskMonteCarlo";
 import { ABTest } from "./views/ABTest";
 import { Allocator } from "./views/Allocator";
 import { Analyst } from "./views/Analyst";
+import { Validation } from "./views/Validation";
 
 const TABS = [
   { id: "overview", label: "Overview" },
   { id: "simulator", label: "Investor simulator" },
+  { id: "validation", label: "Model validation" },
   { id: "performance", label: "Performance" },
   { id: "risk", label: "Risk & Monte Carlo" },
   { id: "ab", label: "A/B test" },
@@ -76,6 +78,7 @@ export default function App() {
         {meta.error && <section className="card down">API unreachable: {meta.error}. Is the api service running?</section>}
         {tab === "overview" && <Overview colors={colors} live={live} meta={meta.data} />}
         {tab === "simulator" && <Simulator colors={colors} />}
+        {tab === "validation" && <Validation colors={colors} />}
         {tab === "performance" && <Performance colors={colors} />}
         {tab === "risk" && <RiskMonteCarlo colors={colors} />}
         {tab === "ab" && <ABTest colors={colors} />}

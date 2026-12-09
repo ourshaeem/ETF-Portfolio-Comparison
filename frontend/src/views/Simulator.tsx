@@ -149,6 +149,7 @@ export function Simulator({ colors }: { colors: Colors }) {
     <div className="stack">
       <div>
         <h2 className="section-title">Investor simulator: your timeline, your cash flows</h2>
+        <p><a href="#validation">How reliable are these estimates?</a></p>
         <p className="section-sub">
           A price chart shows where SPY and QQQ have been. It can't tell you the odds of losing money if you need the cash in
           6 months, or how fast monthly withdrawals drain each one. Pick how long the $50,000 stays invested and what you do
