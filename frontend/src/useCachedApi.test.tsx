@@ -5,10 +5,10 @@ import { useCachedApi } from "./useCachedApi";
 let root: ReactTestRenderer;
 let result: ReturnType<typeof useCachedApi<string>>;
 
-function Probe({ query, load, delay = 0 }: {
-  query: string; load: (signal: AbortSignal) => Promise<string>; delay?: number;
+function Probe({ query, load, delay = 0, debounceKey }: {
+  query: string; load: (signal: AbortSignal) => Promise<string>; delay?: number; debounceKey?: unknown;
 }) {
-  result = useCachedApi(query, load, delay);
+  result = useCachedApi(query, load, delay, debounceKey);
   return null;
 }
 
@@ -39,7 +39,8 @@ describe("simulator requests", () => {
   it("coalesces rapid changes into a request for the final selection", async () => {
     const load = vi.fn(async () => "latest");
     act(() => { root = create(<Probe query="rapid:50" load={load} delay={120} />); });
-    await tick(60);
+    await tick();
+    load.mockClear();
     act(() => { root.update(<Probe query="rapid:55" load={load} delay={120} />); });
     await tick(60);
     act(() => { root.update(<Probe query="rapid:60" load={load} delay={120} />); });
@@ -48,6 +49,43 @@ describe("simulator requests", () => {
     await tick(1);
     expect(load).toHaveBeenCalledTimes(1);
     expect(result.data).toBe("latest");
+  });
+
+  it("delays only allocation changes, not initial loads, buttons, or retries", async () => {
+    const load = vi.fn(async () => "result");
+    act(() => { root = create(<Probe query="controls:50:6" load={load} delay={300} debounceKey={50} />); });
+    await tick();
+    expect(load).toHaveBeenCalledTimes(1);
+    act(() => { root.update(<Probe query="controls:50:12" load={load} delay={300} debounceKey={50} />); });
+    await tick();
+    expect(load).toHaveBeenCalledTimes(2);
+    act(() => { root.update(<Probe query="controls:75:12" load={load} delay={300} debounceKey={75} />); });
+    await tick(299);
+    expect(load).toHaveBeenCalledTimes(2);
+    await tick(1);
+    expect(load).toHaveBeenCalledTimes(3);
+    act(() => result.retry());
+    await tick();
+    expect(load).toHaveBeenCalledTimes(4);
+  });
+
+  it("evicts the least recently used entry rather than a frequently revisited setting", async () => {
+    const load = vi.fn(async () => "cached");
+    act(() => { root = create(<Probe query="lru:hot" load={load} />); });
+    await tick();
+    for (let i = 0; i < 127; i++) {
+      act(() => { root.update(<Probe query={`lru:${i}`} load={load} />); });
+      await tick();
+    }
+    act(() => { root.update(<Probe query="lru:hot" load={load} />); });
+    expect(load).toHaveBeenCalledTimes(128);
+    act(() => { root.update(<Probe query="lru:127" load={load} />); });
+    await tick();
+    act(() => { root.update(<Probe query="lru:hot" load={load} />); });
+    expect(load).toHaveBeenCalledTimes(129);
+    act(() => { root.update(<Probe query="lru:0" load={load} />); });
+    await tick();
+    expect(load).toHaveBeenCalledTimes(130);
   });
 
   it("aborts obsolete requests and ignores late results even if the transport ignores abort", async () => {

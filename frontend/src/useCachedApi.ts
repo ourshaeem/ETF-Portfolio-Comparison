@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 // Short-lived, bounded cache shared across simulator tab visits. Each key must
 // include every parameter that changes the response. Only completed requests cache.
@@ -13,6 +13,8 @@ function read<T>(key: string): T | null {
     cache.delete(key);
     return null;
   }
+  cache.delete(key);
+  cache.set(key, entry); // A hit updates recency without extending its expiry.
   return entry.data as T;
 }
 
@@ -27,11 +29,16 @@ interface State<T> {
  * Unlike useApi, never show the previous selection's data under new labels.
  * delayMs coalesces rapid slider changes without delaying cache hits.
  */
-export function useCachedApi<T>(key: string, fn: (signal: AbortSignal) => Promise<T>, delayMs = 0) {
+export function useCachedApi<T>(key: string, fn: (signal: AbortSignal) => Promise<T>, delayMs = 0, debounceKey: unknown = key) {
   const [state, setState] = useState<State<T>>({ key, data: null, error: null, loading: true });
   const [attempt, setAttempt] = useState(0);
+  const previous = useRef({ key, debounceKey });
 
   useEffect(() => {
+    // Initial loads, retries, and changes outside the debounced control start
+    // immediately. Capture transitions in the effect, not during render.
+    const delay = previous.current.key !== key && previous.current.debounceKey !== debounceKey ? delayMs : 0;
+    previous.current = { key, debounceKey };
     const cached = read<T>(key);
     if (cached !== null) {
       setState({ key, data: cached, error: null, loading: false });
@@ -53,7 +60,7 @@ export function useCachedApi<T>(key: string, fn: (signal: AbortSignal) => Promis
           if (controller.signal.aborted) return;
           setState({ key, data: null, error: error instanceof Error ? error.message : String(error), loading: false });
         });
-    }, delayMs);
+    }, delay);
 
     return () => {
       clearTimeout(timer);
@@ -61,7 +68,7 @@ export function useCachedApi<T>(key: string, fn: (signal: AbortSignal) => Promis
     };
     // The key completely describes fn's request; inline callbacks needn't refetch.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key, delayMs, attempt]);
+  }, [key, delayMs, debounceKey, attempt]);
 
   const cached = read<T>(key);
   const current = cached !== null

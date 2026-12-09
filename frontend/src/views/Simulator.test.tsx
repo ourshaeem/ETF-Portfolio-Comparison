@@ -1,4 +1,4 @@
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { act, create } from "react-test-renderer";
 import { Simulator } from "./Simulator";
 import type { Colors } from "../theme";
@@ -11,11 +11,48 @@ vi.mock("../components/ChartCard", () => ({
     <section data-title={title} data-rows={table?.rows} aria-busy={loading} />,
 }));
 
+let scenario = 0;
+beforeEach(() => {
+  vi.useFakeTimers();
+  vi.setSystemTime(Date.UTC(2040, 0, 1) + ++scenario * 120_000);
+  vi.stubGlobal("location", { hash: "#simulator" });
+});
+
+it.each([false, true])("distinguishes missing selections from an empty pipeline (empty=%s)", async (empty) => {
+  vi.stubGlobal("fetch", vi.fn(async (path: string) => ({
+    ok: true,
+    json: async () => path.includes("/windows") ? { stats: [], head_to_head: [] }
+      : path.includes("/horizons") && !empty ? [{ qqq_weight: 0.75, monthly_withdrawal: 0, horizon_months: 6 }] : [],
+  })));
+  let root!: ReturnType<typeof create>;
+  act(() => { root = create(<Simulator colors={new Proxy({}, { get: () => "#123456" }) as Colors} />); });
+  try {
+    await act(async () => { vi.advanceTimersByTime(0); });
+    const text = JSON.stringify(root.toJSON());
+    expect(text).toContain(empty ? "Simulation results are not available yet" : "No results for this combination");
+    expect(text.includes("Check again")).toBe(empty);
+  } finally { act(() => root.unmount()); }
+});
+
+it("preserves server error details and announces only settled states", async () => {
+  vi.stubGlobal("fetch", vi.fn(async (path: string) => path.includes("/horizons")
+    ? { ok: false, status: 503, statusText: "Service Unavailable", text: async () => "Waiting for market data" }
+    : { ok: true, json: async () => path.includes("/windows") ? { stats: [], head_to_head: [] } : [] }));
+  let root!: ReturnType<typeof create>;
+  act(() => { root = create(<Simulator colors={new Proxy({}, { get: () => "#123456" }) as Colors} />); });
+  try {
+    expect(root.root.findByProps({ role: "status" }).children).toEqual([]);
+    await act(async () => { vi.advanceTimersByTime(0); });
+    expect(JSON.stringify(root.toJSON())).toContain("Horizon summary: 503 Service Unavailable Waiting for market data");
+    expect(root.root.findByProps({ role: "status" }).children).toEqual([]);
+    await act(async () => { vi.advanceTimersByTime(300); });
+    expect(root.root.findByProps({ role: "status" }).children.join("")).toContain("503");
+    expect(root.root.findByProps({ role: "status" }).children.join("")).not.toContain("Updating");
+  } finally { act(() => root.unmount()); }
+});
 afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
 
 it("updates controls and charts consistently and reuses settings across tab visits", async () => {
-  vi.useFakeTimers();
-  vi.stubGlobal("location", { hash: "#simulator" });
   const fetchMock = vi.fn(async (path: string, options?: RequestInit) => {
     expect(options?.signal).toBeInstanceOf(AbortSignal);
     const url = new URL(path, "http://localhost");
@@ -37,7 +74,7 @@ it("updates controls and charts consistently and reuses settings across tab visi
   vi.stubGlobal("fetch", fetchMock);
   const colors = new Proxy({}, { get: () => "#123456" }) as Colors;
   let root!: ReturnType<typeof create>;
-  const settle = async () => { await act(async () => { vi.advanceTimersByTime(120); }); };
+  const settle = async (ms = 0) => { await act(async () => { vi.advanceTimersByTime(ms); }); };
   act(() => { root = create(<Simulator colors={colors} />); });
   try {
     await settle();
@@ -49,7 +86,10 @@ it("updates controls and charts consistently and reuses settings across tab visi
     act(() => slider().props.onChange({ target: { value: "75" } }));
     expect(histogram().props["data-rows"]).toEqual([]);
     expect(histogram().props["aria-busy"]).toBe(true);
-    await settle();
+    await settle(299);
+    expect(fetchMock).toHaveBeenCalledTimes(5);
+    expect(root.root.findByProps({ role: "status" }).children).toEqual([]);
+    await settle(1);
     expect(fetchMock).toHaveBeenCalledTimes(8);
     expect(histogram().props["data-rows"][0].selection).toBe("0.75:6");
 

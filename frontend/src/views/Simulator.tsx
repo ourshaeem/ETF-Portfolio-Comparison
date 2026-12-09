@@ -5,6 +5,7 @@ import {
 } from "recharts";
 import { api, Row } from "../api";
 import { useCachedApi } from "../useCachedApi";
+import { useDebounced } from "../hooks";
 import { Colors } from "../theme";
 import { money, moneyCompact, pct, signedMoney } from "../format";
 import { FLOOR, FLOWS, HORIZONS, horizonLong, horizonShort } from "../goals";
@@ -89,16 +90,28 @@ export function Simulator({ colors }: { colors: Colors }) {
 
   const horizons = useCachedApi("sim:horizons", api.simHorizons);
   const windows = useCachedApi("history:windows", api.windows);
-  const fan = useCachedApi(`sim:fan:${w}:${wd}`, (signal) => api.simFan(w, wd, signal), 120);
-  const hist = useCachedApi(`sim:hist:${w}:${wd}:${h}`, (signal) => api.simHistogram(w, wd, h, signal), 120);
-  const months = useCachedApi(`sim:months:${w}:${wd}`, (signal) => api.simMonths(wd, [...new Set([0, 1, w])], signal), 120);
-  const requests = [horizons, windows, fan, hist, months];
+  const fan = useCachedApi(`sim:fan:${w}:${wd}`, (signal) => api.simFan(w, wd, signal), 300, w);
+  const hist = useCachedApi(`sim:hist:${w}:${wd}:${h}`, (signal) => api.simHistogram(w, wd, h, signal), 300, w);
+  const months = useCachedApi(`sim:months:${w}:${wd}`, (signal) => api.simMonths(wd, [...new Set([0, 1, w])], signal), 300, w);
+  const requests = [
+    { ...horizons, label: "Horizon summary" }, { ...windows, label: "Historical windows" },
+    { ...fan, label: "Balance chart" }, { ...hist, label: "Outcome histogram" }, { ...months, label: "Monthly risk" },
+  ];
   const updating = requests.some((request) => request.loading);
   const failed = requests.filter((request) => request.error);
 
   const at = (q: number, hm: number) =>
     horizons.data?.find((r) => near(r.qqq_weight, q) && r.monthly_withdrawal === wd && r.horizon_months === hm);
   const row = at(w, h), spyRow = at(0, h), qqqRow = at(1, h);
+  const errors = failed.map((request) => `${request.label}: ${request.error}`).join("; ");
+  const noData = !horizons.data?.length;
+  const settledMessage = failed.length ? `Some results could not load. ${errors}` : updating ? ""
+    : noData ? "Simulation results are not available yet. The data pipeline may still be running."
+    : !row ? "No results for this combination. Choose another mix, cash flow, or horizon."
+    : `Results ready · ${mixLabel(w)} · ${horizonLong(h)}`;
+  // Announce only a settled result/error, including when cached slider positions
+  // update instantly. Visual progress remains immediate and outside the live region.
+  const announcement = useDebounced(settledMessage, 300);
   const showMix = w > 0.005 && w < 0.995;
   const past = windows.data?.head_to_head.find((r) => r.window_label === horizonShort(h));
 
@@ -175,15 +188,18 @@ export function Simulator({ colors }: { colors: Colors }) {
         </label>
       </div>
 
-      <div className="sim-status" role="status" aria-live="polite">
+      <div className="sim-status">
         {failed.length > 0 ? (
-          <><span className="down">Some results could not load. Try again or change your settings.</span>{" "}
+          <><span className="down">{settledMessage}</span>{" "}
             <button className="link-btn" onClick={() => failed.forEach((request) => request.retry())}>Retry</button></>
-        ) : updating ? `Updating results for ${mixLabel(w)}…` : !row
+        ) : updating ? `Updating results for ${mixLabel(w)}…` : noData
           ? <>Simulation results are not available yet. If this is the first startup, the data pipeline may still be running.{" "}
               <button className="link-btn" onClick={() => requests.forEach((request) => request.retry())}>Check again</button></>
-          : `Results ready · ${mixLabel(w)} · ${horizonLong(h)}`}
+          : settledMessage}
       </div>
+      <span className="sr-only" role="status" aria-live="polite">
+        {!updating && announcement === settledMessage ? announcement : ""}
+      </span>
       {row && (
         <section className={`card ${horizons.loading ? "loading" : ""}`}>
           <div className="grid grid-2" style={{ alignItems: "center" }}>
