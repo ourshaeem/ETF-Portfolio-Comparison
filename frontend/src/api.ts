@@ -19,7 +19,7 @@ export const api = {
   risk: (symbols: string[], start?: string) =>
     request<Row[]>(`/api/history/risk?symbols=${symbols.join(",")}${start ? `&start=${start}` : ""}`),
   scorecard: (period: string) => request<{ assets: Row[]; portfolios: Row[] }>(`/api/history/scorecard?period=${period}`),
-  windows: () => request<{ stats: Row[]; head_to_head: Row[] }>("/api/history/windows"),
+  windows: (signal?: AbortSignal) => request<{ stats: Row[]; head_to_head: Row[] }>("/api/history/windows", { signal }),
   windowSeries: (window: string, symbols: string[]) =>
     request<Row[]>(`/api/history/window-series?window=${window}&symbols=${symbols.join(",")}`),
   recovery: () => request<{ kpi: Row[]; episodes: Row[] }>("/api/history/recovery"),
@@ -35,12 +35,12 @@ export const api = {
       headers: { "content-type": "application/json" },
       body: JSON.stringify(body),
     }),
-  simHorizons: () => request<Row[]>("/api/sim/horizons"),
-  simFan: (w: number, wd: number) => request<Row[]>(`/api/sim/fan?qqq_weight=${w}&monthly_withdrawal=${wd}`),
-  simHistogram: (w: number, wd: number, h: number) =>
-    request<Row[]>(`/api/sim/histogram?qqq_weight=${w}&monthly_withdrawal=${wd}&horizon_months=${h}`),
-  simMonths: (wd: number, weights: number[]) =>
-    request<Row[]>(`/api/sim/months?monthly_withdrawal=${wd}&weights=${weights.join(",")}`),
+  simHorizons: (signal?: AbortSignal) => request<Row[]>("/api/sim/horizons", { signal }),
+  simFan: (w: number, wd: number, signal?: AbortSignal) => request<Row[]>(`/api/sim/fan?qqq_weight=${w}&monthly_withdrawal=${wd}`, { signal }),
+  simHistogram: (w: number, wd: number, h: number, signal?: AbortSignal) =>
+    request<Row[]>(`/api/sim/histogram?qqq_weight=${w}&monthly_withdrawal=${wd}&horizon_months=${h}`, { signal }),
+  simMonths: (wd: number, weights: number[], signal?: AbortSignal) =>
+    request<Row[]>(`/api/sim/months?monthly_withdrawal=${wd}&weights=${weights.join(",")}`, { signal }),
   goalRecs: () => request<Row[]>("/api/sim/recommendations"),
   ab: () => request<{ tests: Row[]; rolling: Row[]; bootstrap: Row[] }>("/api/ab"),
   mlVol: () => request<{ metrics: Row[]; forecast: Row[]; predictions: Row[] }>("/api/ml/volatility"),

@@ -102,7 +102,16 @@ docker compose up -d db       # just Postgres
 make api-dev                  # FastAPI on :8000 with reload
 make web-dev                  # Vite on :5173, proxies /api and /ws to :8000
 make test                     # 25 unit tests
+cd frontend && npm test       # simulator request and interaction tests
 ```
+
+The Investor simulator reuses completed responses for up to 60 seconds when you
+revisit settings or reopen the tab (at most 128 responses, evicting the least recently used). Cached settings
+display immediately; new slider selections wait 300 ms to combine rapid changes. Initial loads and
+horizon/cash-flow button changes start without that slider delay.
+Outdated requests are cancelled, and results from a previous selection are hidden
+until the selected charts arrive. A status message shows updates and offers a retry
+if a request fails or the initial pipeline has not produced results yet.
 
 ### Data quality report
 

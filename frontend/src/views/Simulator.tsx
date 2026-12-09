@@ -4,7 +4,7 @@ import {
   ResponsiveContainer, Tooltip, XAxis, YAxis,
 } from "recharts";
 import { api, Row } from "../api";
-import { useApi, useDebounced } from "../hooks";
+import { useCachedApi } from "../useCachedApi";
 import { Colors } from "../theme";
 import { money, moneyCompact, pct, signedMoney } from "../format";
 import { FLOOR, FLOWS, HORIZONS, horizonLong, horizonShort } from "../goals";
@@ -83,19 +83,40 @@ export function Simulator({ colors }: { colors: Colors }) {
   const [h, setH] = useState(() => fromHash("h", HORIZONS.map((x) => x.value), 6));
   const [wd, setWd] = useState(() => fromHash("wd", FLOWS.map((x) => x.value), 0));
   const [wPct, setWPct] = useState(() => fromHash("w", Array.from({ length: 21 }, (_, i) => i * 5), 50));
-  const w = useDebounced(wPct) / 100;
+  const w = wPct / 100;
   const [metric, setMetric] = useState<Metric>(wd > 0 ? "prob_below_floor" : "prob_loss");
   useEffect(() => setMetric(wd > 0 ? "prob_below_floor" : "prob_loss"), [wd]);
 
-  const horizons = useApi(api.simHorizons);
-  const windows = useApi(api.windows);
-  const fan = useApi(() => api.simFan(w, wd), [w, wd]);
-  const hist = useApi(() => api.simHistogram(w, wd, h), [w, wd, h]);
-  const months = useApi(() => api.simMonths(wd, [...new Set([0, 1, w])]), [w, wd]);
+  const horizons = useCachedApi("sim:horizons", api.simHorizons);
+  const windows = useCachedApi("history:windows", api.windows);
+  const fan = useCachedApi(`sim:fan:${w}:${wd}`, (signal) => api.simFan(w, wd, signal), 300, w);
+  const hist = useCachedApi(`sim:hist:${w}:${wd}:${h}`, (signal) => api.simHistogram(w, wd, h, signal), 300, w);
+  const months = useCachedApi(`sim:months:${w}:${wd}`, (signal) => api.simMonths(wd, [...new Set([0, 1, w])], signal), 300, w);
+  const requests = [
+    { ...horizons, label: "Horizon summary" }, { ...windows, label: "Historical windows" },
+    { ...fan, label: "Balance chart" }, { ...hist, label: "Outcome histogram" }, { ...months, label: "Monthly risk" },
+  ];
+  const updating = requests.some((request) => request.loading);
+  const failed = requests.filter((request) => request.error);
 
   const at = (q: number, hm: number) =>
     horizons.data?.find((r) => near(r.qqq_weight, q) && r.monthly_withdrawal === wd && r.horizon_months === hm);
   const row = at(w, h), spyRow = at(0, h), qqqRow = at(1, h);
+  const errors = failed.map((request) => `${request.label}: ${request.error}`).join("; ");
+  const noData = !horizons.data?.length;
+  const settledMessage = failed.length ? `Some results could not load. ${errors}` : updating ? ""
+    : noData ? "Simulation results are not available yet. The data pipeline may still be running."
+    : !row ? "No results for this combination. Choose another mix, cash flow, or horizon."
+    : `Results ready · ${mixLabel(w)} · ${horizonLong(h)}`;
+  // Announce only a settled result/error, including when cached slider positions
+  // update instantly. Visual progress remains immediate and outside the live region.
+  const [announcement, setAnnouncement] = useState("");
+  useEffect(() => {
+    setAnnouncement("");
+    if (!settledMessage) return;
+    const timer = setTimeout(() => setAnnouncement(settledMessage), 300);
+    return () => clearTimeout(timer);
+  }, [settledMessage, w, wd, h]);
   const showMix = w > 0.005 && w < 0.995;
   const past = windows.data?.head_to_head.find((r) => r.window_label === horizonShort(h));
 
@@ -172,7 +193,18 @@ export function Simulator({ colors }: { colors: Colors }) {
         </label>
       </div>
 
-      {horizons.error && <section className="card down">Simulator data unavailable: {horizons.error}</section>}
+      <div className="sim-status">
+        {failed.length > 0 ? (
+          <><span className="down">{settledMessage}</span>{" "}
+            <button className="link-btn" onClick={() => failed.forEach((request) => request.retry())}>Retry</button></>
+        ) : updating ? `Updating results for ${mixLabel(w)}…` : noData
+          ? <>Simulation results are not available yet. If this is the first startup, the data pipeline may still be running.{" "}
+              <button className="link-btn" onClick={() => requests.forEach((request) => request.retry())}>Check again</button></>
+          : settledMessage}
+      </div>
+      <span className="sr-only" role="status" aria-live="polite">
+        {!updating && announcement === settledMessage ? announcement : ""}
+      </span>
       {row && (
         <section className={`card ${horizons.loading ? "loading" : ""}`}>
           <div className="grid grid-2" style={{ alignItems: "center" }}>
@@ -323,14 +355,14 @@ export function Simulator({ colors }: { colors: Colors }) {
             </LineChart>
           </ResponsiveContainer>
           <p className="small muted" style={{ margin: "8px 0 0" }}>
-            {metric === "prob_loss"
+            {months.data && (metric === "prob_loss"
               ? atGoal && <>At your {horizonShort(h)} goal: {seriesDefs.map((s) => `${shortName(s.key)} ${pct(atGoal[s.key], 0)}`).join(" · ")}.</>
               : <>In a 1-in-20 bad market the account {metricInfo.long}:{" "}
                   {seriesDefs.map((s) => {
                     const m = badCase(s.key);
                     return `${shortName(s.key)} ${m == null ? "not within 5 years" : `by month ${m}`}`;
                   }).join(", ")}.
-                  {wd > 0 && " Bigger swings mean a bad early stretch forces you to sell more shares at low prices: sequence-of-returns risk."}</>}
+                  {wd > 0 && " Bigger swings mean a bad early stretch forces you to sell more shares at low prices: sequence-of-returns risk."}</>)}
           </p>
         </ChartCard>
       </div>
