@@ -5,7 +5,6 @@ import {
 } from "recharts";
 import { api, Row } from "../api";
 import { useCachedApi } from "../useCachedApi";
-import { useDebounced } from "../hooks";
 import { Colors } from "../theme";
 import { money, moneyCompact, pct, signedMoney } from "../format";
 import { FLOOR, FLOWS, HORIZONS, horizonLong, horizonShort } from "../goals";
@@ -111,7 +110,13 @@ export function Simulator({ colors }: { colors: Colors }) {
     : `Results ready · ${mixLabel(w)} · ${horizonLong(h)}`;
   // Announce only a settled result/error, including when cached slider positions
   // update instantly. Visual progress remains immediate and outside the live region.
-  const announcement = useDebounced(settledMessage, 300);
+  const [announcement, setAnnouncement] = useState("");
+  useEffect(() => {
+    setAnnouncement("");
+    if (!settledMessage) return;
+    const timer = setTimeout(() => setAnnouncement(settledMessage), 300);
+    return () => clearTimeout(timer);
+  }, [settledMessage, w, wd, h]);
   const showMix = w > 0.005 && w < 0.995;
   const past = windows.data?.head_to_head.find((r) => r.window_label === horizonShort(h));
 

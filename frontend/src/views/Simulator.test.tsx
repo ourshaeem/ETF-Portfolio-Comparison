@@ -83,6 +83,11 @@ it("updates controls and charts consistently and reuses settings across tab visi
     const slider = () => root.root.findByType("input");
     expect(histogram().props["data-rows"][0].selection).toBe("0.5:6");
 
+    act(() => slider().props.onChange({ target: { value: "55" } }));
+    await settle(200);
+    act(() => slider().props.onChange({ target: { value: "60" } }));
+    await settle(200);
+    expect(fetchMock).toHaveBeenCalledTimes(5); // slow drag doesn't launch intermediate queries
     act(() => slider().props.onChange({ target: { value: "75" } }));
     expect(histogram().props["data-rows"]).toEqual([]);
     expect(histogram().props["aria-busy"]).toBe(true);
@@ -92,10 +97,20 @@ it("updates controls and charts consistently and reuses settings across tab visi
     await settle(1);
     expect(fetchMock).toHaveBeenCalledTimes(8);
     expect(histogram().props["data-rows"][0].selection).toBe("0.75:6");
+    await settle(300);
+    expect(root.root.findByProps({ role: "status" }).children.join("")).toContain("75%");
 
     act(() => slider().props.onChange({ target: { value: "50" } }));
     expect(histogram().props["data-rows"][0].selection).toBe("0.5:6");
     expect(histogram().props["aria-busy"]).toBe(false);
+    expect(root.root.findByProps({ role: "status" }).children).toEqual([]);
+    await settle(150);
+    act(() => slider().props.onChange({ target: { value: "75" } }));
+    await settle(299);
+    expect(root.root.findByProps({ role: "status" }).children).toEqual([]);
+    await settle(1);
+    expect(root.root.findByProps({ role: "status" }).children.join("")).toContain("75%");
+    act(() => slider().props.onChange({ target: { value: "50" } }));
     await settle();
     expect(fetchMock).toHaveBeenCalledTimes(8); // returning to a mix makes zero requests
 
