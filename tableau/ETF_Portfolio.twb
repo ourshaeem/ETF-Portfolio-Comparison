@@ -6249,7 +6249,7 @@
                 <format attr='margin' value='4' />
               </zone-style>
             </zone>
-            <zone h='6000' id='16' name='D1 QQQ vs SPY' w='97946' x='1027' y='6486'>
+            <zone fixed-size='72' h='8000' id='16' is-fixed='true' name='D1 QQQ vs SPY' w='97946' x='1027' y='6486'>
               <zone-style>
                 <format attr='border-color' value='#444444' />
                 <format attr='border-style' value='none' />
@@ -6257,8 +6257,8 @@
                 <format attr='margin' value='4' />
               </zone-style>
             </zone>
-            <zone h='16000' id='17' param='horz' type-v2='layout-flow' w='97946' x='1027' y='12486'>
-              <zone h='16000' id='14' name='D1 Scorecard' w='57000' x='1027' y='12486'>
+            <zone fixed-size='150' h='16700' id='17' is-fixed='true' param='horz' type-v2='layout-flow' w='97946' x='1027' y='14486'>
+              <zone h='16700' id='14' name='D1 Scorecard' w='57000' x='1027' y='14486'>
                 <zone-style>
                   <format attr='border-color' value='#444444' />
                   <format attr='border-style' value='none' />
@@ -6266,7 +6266,7 @@
                   <format attr='margin' value='4' />
                 </zone-style>
               </zone>
-              <zone h='16000' id='18' name='D1 Recovery KPI' w='40946' x='58027' y='12486'>
+              <zone h='16700' id='18' name='D1 Recovery KPI' w='40946' x='58027' y='14486'>
                 <zone-style>
                   <format attr='border-color' value='#444444' />
                   <format attr='border-style' value='none' />
@@ -6275,9 +6275,9 @@
                 </zone-style>
               </zone>
             </zone>
-            <zone h='70476' id='7' param='horz' type-v2='layout-flow' w='97946' x='1027' y='28486'>
-              <zone h='70476' id='5' type-v2='layout-basic' w='77407' x='1027' y='28486'>
-                <zone h='35238' id='3' name='D1 Growth' w='38703' x='1027' y='28486'>
+            <zone h='67776' id='7' param='horz' type-v2='layout-flow' w='97946' x='1027' y='31186'>
+              <zone h='67776' id='5' type-v2='layout-basic' w='77407' x='1027' y='31186'>
+                <zone h='33888' id='3' name='D1 Growth' w='38703' x='1027' y='31186'>
                   <zone-style>
                     <format attr='border-color' value='#444444' />
                     <format attr='border-style' value='none' />
@@ -6285,7 +6285,7 @@
                     <format attr='margin' value='4' />
                   </zone-style>
                 </zone>
-                <zone h='35238' id='19' name='D1 Win Loss' w='38704' x='39730' y='28486'>
+                <zone h='33888' id='19' name='D1 Win Loss' w='38704' x='39730' y='31186'>
                   <zone-style>
                     <format attr='border-color' value='#444444' />
                     <format attr='border-style' value='none' />
@@ -6293,7 +6293,7 @@
                     <format attr='margin' value='4' />
                   </zone-style>
                 </zone>
-                <zone h='35238' id='9' name='D1 Drawdown' w='38703' x='1027' y='63724'>
+                <zone h='33888' id='9' name='D1 Drawdown' w='38703' x='1027' y='65074'>
                   <zone-style>
                     <format attr='border-color' value='#444444' />
                     <format attr='border-style' value='none' />
@@ -6301,7 +6301,7 @@
                     <format attr='margin' value='4' />
                   </zone-style>
                 </zone>
-                <zone h='35238' id='10' name='D1 Rolling Vol' w='38704' x='39730' y='63724'>
+                <zone h='33888' id='10' name='D1 Rolling Vol' w='38704' x='39730' y='65074'>
                   <zone-style>
                     <format attr='border-color' value='#444444' />
                     <format attr='border-style' value='none' />
@@ -6310,8 +6310,8 @@
                   </zone-style>
                 </zone>
               </zone>
-              <zone fixed-size='160' h='70476' id='6' is-fixed='true' param='vert' type-v2='layout-flow' w='20539' x='78434' y='28486'>
-                <zone h='7000' id='20' mode='compact' param='[Parameters].[Parameter 5279584501456903]' type-v2='paramctrl' w='20539' x='78434' y='28486'>
+              <zone fixed-size='160' h='67776' id='6' is-fixed='true' param='vert' type-v2='layout-flow' w='20539' x='78434' y='31186'>
+                <zone h='7000' id='20' mode='compact' param='[Parameters].[Parameter 5279584501456903]' type-v2='paramctrl' w='20539' x='78434' y='31186'>
                   <zone-style>
                     <format attr='border-color' value='#444444' />
                     <format attr='border-style' value='none' />
@@ -6319,7 +6319,7 @@
                     <format attr='margin' value='4' />
                   </zone-style>
                 </zone>
-                <zone h='8561' id='8' name='D1 Growth' pane-specification-id='0' param='[federated.168l9kf1jvc0zx1d8xn2i1qd04o8].[none:symbol:nk]' type-v2='color' w='20539' x='78434' y='35486'>
+                <zone h='8561' id='8' name='D1 Growth' pane-specification-id='0' param='[federated.168l9kf1jvc0zx1d8xn2i1qd04o8].[none:symbol:nk]' type-v2='color' w='20539' x='78434' y='38186'>
                   <zone-style>
                     <format attr='border-color' value='#444444' />
                     <format attr='border-style' value='none' />
@@ -6327,7 +6327,7 @@
                     <format attr='margin' value='4' />
                   </zone-style>
                 </zone>
-                <zone h='8950' id='15' name='D1 Growth' param='[federated.168l9kf1jvc0zx1d8xn2i1qd04o8].[none:trade_date:qk]' type-v2='filter' values='database' w='20539' x='78434' y='44047'>
+                <zone h='8950' id='15' name='D1 Growth' param='[federated.168l9kf1jvc0zx1d8xn2i1qd04o8].[none:trade_date:qk]' type-v2='filter' values='database' w='20539' x='78434' y='46747'>
                   <zone-style>
                     <format attr='border-color' value='#444444' />
                     <format attr='border-style' value='none' />
@@ -6335,7 +6335,7 @@
                     <format attr='margin' value='4' />
                   </zone-style>
                 </zone>
-                <zone h='8561' id='21' name='D1 Win Loss' pane-specification-id='0' param='[federated.uh7rjl9ehqrei46bqns80rns9w93].[none:outcome:nk]' type-v2='color' w='20539' x='78434' y='52997'>
+                <zone h='8561' id='21' name='D1 Win Loss' pane-specification-id='0' param='[federated.uh7rjl9ehqrei46bqns80rns9w93].[none:outcome:nk]' type-v2='color' w='20539' x='78434' y='55697'>
                   <zone-style>
                     <format attr='border-color' value='#444444' />
                     <format attr='border-style' value='none' />
@@ -6398,7 +6398,7 @@
                 <format attr='margin' value='4' />
               </zone-style>
             </zone>
-            <zone h='6000' id='15' name='D2 Scenario KPI' w='97946' x='1027' y='6486'>
+            <zone fixed-size='72' h='8000' id='15' is-fixed='true' name='D2 Scenario KPI' w='97946' x='1027' y='6486'>
               <zone-style>
                 <format attr='border-color' value='#444444' />
                 <format attr='border-style' value='none' />
@@ -6406,9 +6406,9 @@
                 <format attr='margin' value='4' />
               </zone-style>
             </zone>
-            <zone h='86476' id='7' param='horz' type-v2='layout-flow' w='97946' x='1027' y='12486'>
-              <zone h='86476' id='5' type-v2='layout-basic' w='77407' x='1027' y='12486'>
-                <zone h='43238' id='3' name='D2 Fan' w='46444' x='1027' y='12486'>
+            <zone h='84476' id='7' param='horz' type-v2='layout-flow' w='97946' x='1027' y='14486'>
+              <zone h='84476' id='5' type-v2='layout-basic' w='77407' x='1027' y='14486'>
+                <zone h='42238' id='3' name='D2 Fan' w='46444' x='1027' y='14486'>
                   <zone-style>
                     <format attr='border-color' value='#444444' />
                     <format attr='border-style' value='none' />
@@ -6416,7 +6416,7 @@
                     <format attr='margin' value='4' />
                   </zone-style>
                 </zone>
-                <zone h='43238' id='16' name='D2 Outcome Histogram' w='30963' x='47471' y='12486'>
+                <zone h='42238' id='16' name='D2 Outcome Histogram' w='30963' x='47471' y='14486'>
                   <zone-style>
                     <format attr='border-color' value='#444444' />
                     <format attr='border-style' value='none' />
@@ -6424,7 +6424,7 @@
                     <format attr='margin' value='4' />
                   </zone-style>
                 </zone>
-                <zone h='43238' id='17' name='D2 Risk by Month' w='25802' x='1027' y='55724'>
+                <zone h='42238' id='17' name='D2 Risk by Month' w='25802' x='1027' y='56724'>
                   <zone-style>
                     <format attr='border-color' value='#444444' />
                     <format attr='border-style' value='none' />
@@ -6432,7 +6432,7 @@
                     <format attr='margin' value='4' />
                   </zone-style>
                 </zone>
-                <zone h='43238' id='10' name='D2 Frontier' w='25802' x='26829' y='55724'>
+                <zone h='42238' id='10' name='D2 Frontier' w='25802' x='26829' y='56724'>
                   <zone-style>
                     <format attr='border-color' value='#444444' />
                     <format attr='border-style' value='none' />
@@ -6440,7 +6440,7 @@
                     <format attr='margin' value='4' />
                   </zone-style>
                 </zone>
-                <zone h='43238' id='11' name='D2 VaR Curve' w='25803' x='52631' y='55724'>
+                <zone h='42238' id='11' name='D2 VaR Curve' w='25803' x='52631' y='56724'>
                   <zone-style>
                     <format attr='border-color' value='#444444' />
                     <format attr='border-style' value='none' />
@@ -6449,8 +6449,8 @@
                   </zone-style>
                 </zone>
               </zone>
-              <zone fixed-size='160' h='86476' id='6' is-fixed='true' param='vert' type-v2='layout-flow' w='20539' x='78434' y='12486'>
-                <zone h='7000' id='18' mode='compact' param='[Parameters].[Parameter 5279584501456901]' type-v2='paramctrl' w='20539' x='78434' y='12486'>
+              <zone fixed-size='160' h='84476' id='6' is-fixed='true' param='vert' type-v2='layout-flow' w='20539' x='78434' y='14486'>
+                <zone h='7000' id='18' mode='compact' param='[Parameters].[Parameter 5279584501456901]' type-v2='paramctrl' w='20539' x='78434' y='14486'>
                   <zone-style>
                     <format attr='border-color' value='#444444' />
                     <format attr='border-style' value='none' />
@@ -6458,7 +6458,7 @@
                     <format attr='margin' value='4' />
                   </zone-style>
                 </zone>
-                <zone h='7000' id='19' mode='compact' param='[Parameters].[Parameter 5279584501456902]' type-v2='paramctrl' w='20539' x='78434' y='19486'>
+                <zone h='7000' id='19' mode='compact' param='[Parameters].[Parameter 5279584501456902]' type-v2='paramctrl' w='20539' x='78434' y='21486'>
                   <zone-style>
                     <format attr='border-color' value='#444444' />
                     <format attr='border-style' value='none' />
@@ -6466,7 +6466,7 @@
                     <format attr='margin' value='4' />
                   </zone-style>
                 </zone>
-                <zone h='9728' id='9' mode='slider' param='[Parameters].[Parameter 5279584501456898]' type-v2='paramctrl' w='20539' x='78434' y='26486'>
+                <zone h='9728' id='9' mode='slider' param='[Parameters].[Parameter 5279584501456898]' type-v2='paramctrl' w='20539' x='78434' y='28486'>
                   <zone-style>
                     <format attr='border-color' value='#444444' />
                     <format attr='border-style' value='none' />
@@ -6474,7 +6474,7 @@
                     <format attr='margin' value='4' />
                   </zone-style>
                 </zone>
-                <zone h='11155' id='8' name='D2 Fan' pane-specification-id='1' param='[federated.zkcc1j5p383ggv78b3cy4h22n8hn].[:Measure Names]' type-v2='color' w='20539' x='78434' y='36214'>
+                <zone h='11155' id='8' name='D2 Fan' pane-specification-id='1' param='[federated.zkcc1j5p383ggv78b3cy4h22n8hn].[:Measure Names]' type-v2='color' w='20539' x='78434' y='38214'>
                   <zone-style>
                     <format attr='border-color' value='#444444' />
                     <format attr='border-style' value='none' />
@@ -6482,7 +6482,7 @@
                     <format attr='margin' value='4' />
                   </zone-style>
                 </zone>
-                <zone h='8561' id='20' name='D2 Outcome Histogram' pane-specification-id='0' param='[federated.rrqemj8p6n3i0iygtjwirx78nrwh].[none:zone:nk]' type-v2='color' w='20539' x='78434' y='47369'>
+                <zone h='8561' id='20' name='D2 Outcome Histogram' pane-specification-id='0' param='[federated.rrqemj8p6n3i0iygtjwirx78nrwh].[none:zone:nk]' type-v2='color' w='20539' x='78434' y='49369'>
                   <zone-style>
                     <format attr='border-color' value='#444444' />
                     <format attr='border-style' value='none' />
@@ -6490,7 +6490,7 @@
                     <format attr='margin' value='4' />
                   </zone-style>
                 </zone>
-                <zone h='8561' id='21' name='D2 Risk by Month' pane-specification-id='0' param='[federated.n1134zb5ast478hmfckubbflparv].[none:Calculation_3369291337222439:nk]' type-v2='color' w='20539' x='78434' y='55930'>
+                <zone h='8561' id='21' name='D2 Risk by Month' pane-specification-id='0' param='[federated.n1134zb5ast478hmfckubbflparv].[none:Calculation_3369291337222439:nk]' type-v2='color' w='20539' x='78434' y='57930'>
                   <zone-style>
                     <format attr='border-color' value='#444444' />
                     <format attr='border-style' value='none' />
@@ -6549,7 +6549,7 @@
                 <format attr='margin' value='4' />
               </zone-style>
             </zone>
-            <zone h='15000' id='15' name='D3 Recommendation' w='97946' x='1027' y='6486'>
+            <zone fixed-size='135' h='15000' id='15' is-fixed='true' name='D3 Recommendation' w='97946' x='1027' y='6486'>
               <zone-style>
                 <format attr='border-color' value='#444444' />
                 <format attr='border-style' value='none' />
@@ -6583,7 +6583,7 @@
                     <format attr='margin' value='4' />
                   </zone-style>
                 </zone>
-                <zone h='30238' id='10' name='D3 Sharpe Gap' w='38704' x='39730' y='60224'>
+                <zone h='26738' id='10' name='D3 Sharpe Gap' w='38704' x='39730' y='60224'>
                   <zone-style>
                     <format attr='border-color' value='#444444' />
                     <format attr='border-style' value='none' />
@@ -6591,7 +6591,7 @@
                     <format attr='margin' value='4' />
                   </zone-style>
                 </zone>
-                <zone h='8500' id='9' name='D3 Bootstrap Result' w='38704' x='39730' y='90462'>
+                <zone h='12000' id='9' name='D3 Bootstrap Result' w='38704' x='39730' y='86962'>
                   <zone-style>
                     <format attr='border-color' value='#444444' />
                     <format attr='border-style' value='none' />
@@ -6888,12 +6888,18 @@
         <viewpoint name='D1 Growth'>
           <zoom type='entire-view' />
         </viewpoint>
-        <viewpoint name='D1 QQQ vs SPY' />
-        <viewpoint name='D1 Recovery KPI' />
+        <viewpoint name='D1 QQQ vs SPY'>
+          <zoom type='entire-view' />
+        </viewpoint>
+        <viewpoint name='D1 Recovery KPI'>
+          <zoom type='entire-view' />
+        </viewpoint>
         <viewpoint name='D1 Rolling Vol'>
           <zoom type='entire-view' />
         </viewpoint>
-        <viewpoint name='D1 Scorecard' />
+        <viewpoint name='D1 Scorecard'>
+          <zoom type='entire-view' />
+        </viewpoint>
         <viewpoint name='D1 Win Loss'>
           <zoom type='entire-view' />
         </viewpoint>
@@ -7091,7 +7097,9 @@
         <viewpoint name='D2 Risk by Month'>
           <zoom type='entire-view' />
         </viewpoint>
-        <viewpoint name='D2 Scenario KPI' />
+        <viewpoint name='D2 Scenario KPI'>
+          <zoom type='entire-view' />
+        </viewpoint>
         <viewpoint name='D2 VaR Curve'>
           <zoom type='entire-view' />
         </viewpoint>
@@ -7302,7 +7310,9 @@
         <viewpoint name='D3 Mix by Horizon'>
           <zoom type='entire-view' />
         </viewpoint>
-        <viewpoint name='D3 Recommendation' />
+        <viewpoint name='D3 Recommendation'>
+          <zoom type='entire-view' />
+        </viewpoint>
         <viewpoint name='D3 Risk Profiles'>
           <zoom type='entire-view' />
         </viewpoint>
