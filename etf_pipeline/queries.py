@@ -47,6 +47,21 @@ def _weekly(df: pd.DataFrame, date_col: str, group: str | None = None) -> pd.Dat
 
 
 # ---------------------------------------------------------------- history --
+def data_quality_report() -> dict:
+    runs = _records(db.read_sql(
+        "SELECT * FROM data_quality_run ORDER BY quality_run_id DESC LIMIT 1"))
+    if not runs:
+        return {"run": None, "assets": [], "checks": []}
+    params = {"r": runs[0]["quality_run_id"]}
+    return {
+        "run": runs[0],
+        "assets": _records(db.read_sql(
+            "SELECT * FROM data_quality_asset WHERE quality_run_id = :r ORDER BY symbol, scope", params)),
+        "checks": _records(db.read_sql(
+            "SELECT * FROM data_quality_check WHERE quality_run_id = :r ORDER BY symbol, scope, check_name", params)),
+    }
+
+
 def assets() -> list[dict]:
     return _records(db.read_sql(
         """SELECT symbol, name, asset_class, category, fund_family, expense_ratio::float AS expense_ratio,
