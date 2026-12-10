@@ -147,6 +147,20 @@ QUALITY_TEST_DATABASE_URL=postgresql+psycopg://etf:etf@localhost:5432/etf make t
 The EDA notebook is [notebooks/01_eda.ipynb](notebooks/01_eda.ipynb). It reads from Postgres, so run
 the pipeline first.
 
+### Historical simulator validation
+
+Run `python -m etf_pipeline.validation` to evaluate past-only forecasts against
+later realized outcomes. It reads existing SPY/QQQ prices without updating production
+models and writes local results to `outputs/validation/`. The study checks loss
+probabilities, 90% wealth ranges and cash-flow risks, with overlap-aware uncertainty.
+Open the **Model validation** tab at http://localhost:3000/#validation, or follow
+**How reliable are these estimates?** in the Investor simulator. It displays a saved
+study snapshot; portfolio and horizon controls filter results without rerunning models.
+Use `python -m etf_pipeline.validation --publish-web` to explicitly update that
+bundled study before rebuilding the website. See the
+[methodology and findings](docs/simulator_validation.md) and
+[evaluation notebook](notebooks/02_simulator_validation.ipynb).
+
 ## Project structure
 
 ```text
